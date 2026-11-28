@@ -1,12 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Drawer, Button, toast } from "@heroui/react";
-import { Search } from "lucide-react";
+import { ArrowLeft, Eye, Search, X } from "lucide-react";
 import { emptyQuestionFilter, QuestionFilterMenu, questionFilterQuery, type QuestionFilterValue } from "@/components/admin/question-filter-menu";
 import { api, errorText, type Program, type Question } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { RichDocSummary } from "@/components/rich-doc";
+import { QuestionPreview, viewOfQuestion } from "@/components/admin/question-preview";
+import { DifficultyBadge, ProgramBadge, QuestionTypeBadge } from "@/components/status-badge";
 import { useAdminQuestionPickerDrawerT } from "@/lib/i18n/dict/admin-question-picker-drawer";
 
 const PAGE_SIZE = 50;
@@ -58,6 +60,8 @@ export function QuestionPickerDrawer({
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [previewing, setPreviewing] = useState<Question | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const filters = useCallback(() => ({ ...questionFilterQuery(filter), ...(search.trim() === "" ? {} : { q: search.trim() }) }), [filter, search]);
 
@@ -101,6 +105,7 @@ export function QuestionPickerDrawer({
       setOnlySelected(false);
       setPool(null);
       setLoadFailed(false);
+      setPreviewing(null);
     }
   };
 
@@ -119,12 +124,24 @@ export function QuestionPickerDrawer({
     const chapter = subject?.chapters.find((item) => item.id === question.chapter_id);
     return [subject?.name, chapter?.name].filter(Boolean).join(" › ");
   };
+  const toggle = (id: string) => setDraft((d) => (d.includes(id) ? d.filter((item) => item !== id) : [...d, id]));
+  const previewCode = previewing && programs.find((program) => program.id === previewing.program_id)?.code;
+
+  const openPreview = (question: Question) => {
+    setPreviewing(question);
+    requestAnimationFrame(() => document.getElementById("picker-preview-heading")?.focus());
+  };
+  const closePreview = () => {
+    const id = previewing?.id;
+    setPreviewing(null);
+    requestAnimationFrame(() => (document.getElementById(`picker-preview-${id}`) ?? searchRef.current)?.focus());
+  };
 
   return (
     <Drawer isOpen={isOpen} onOpenChange={resetOnOpen}>
       <Drawer.Backdrop>
         <Drawer.Content placement="right">
-          <Drawer.Dialog className="flex h-full w-full max-w-2xl flex-col">
+          <Drawer.Dialog className={cn("flex h-full w-full max-w-2xl flex-col", previewing && "lg:max-w-6xl")}>
             <Drawer.Header className="px-5 pt-5 pb-3.5">
               <div className="flex items-baseline justify-between gap-3">
                 <Drawer.Heading className="font-display text-heading-sm text-foreground">{t.heading}</Drawer.Heading>
@@ -135,6 +152,7 @@ export function QuestionPickerDrawer({
                 <div className="relative min-w-0 flex-1">
                   <Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
                   <input
+                    ref={searchRef}
                     value={search}
                     onChange={(e) => refilter(() => setSearch(e.target.value))}
                     placeholder={t.searchPlaceholder}
@@ -173,47 +191,98 @@ export function QuestionPickerDrawer({
               </div>
             </div>
 
-            <Drawer.Body className="flex-1 overflow-y-auto px-5 py-0">
-              {loadFailed ? (
-                <div className="py-8 text-center">
-                  <p className="text-small text-muted">{t.loadErrorDescription}</p>
-                  <Button variant="primary" size="sm" className="mt-3" onPress={() => refilter(() => setReloadKey((key) => key + 1))}>
-                    {t.retry}
-                  </Button>
-                </div>
-              ) : pool === null ? (
-                <p className="py-8 text-center text-small text-muted">{t.loading}</p>
-              ) : (
-                <>
-                  {visible.map((question) => {
-                    const checked = draft.includes(question.id);
-                    const meta = [`#${question.number}`, topicOf(question), t.questionType[question.type], t.difficulty[question.difficulty]].filter(Boolean);
-                    return (
-                      <label key={question.id} className="flex cursor-pointer items-start gap-3 border-b border-border py-3 last:border-b-0">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => setDraft((d) => (checked ? d.filter((id) => id !== question.id) : [...d, question.id]))}
-                          className="mt-0.5 size-4.5 shrink-0 accent-accent"
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span className="line-clamp-2 text-small text-foreground">
-                            <RichDocSummary doc={question.content} />
+            <Drawer.Body className="flex min-h-0 flex-1 overflow-hidden p-0">
+              <div className={cn("min-w-0 flex-1 overflow-y-auto px-5", previewing && "max-lg:hidden lg:w-md lg:flex-none lg:border-r lg:border-border")}>
+                {loadFailed ? (
+                  <div className="py-8 text-center">
+                    <p className="text-small text-muted">{t.loadErrorDescription}</p>
+                    <Button variant="primary" size="sm" className="mt-3" onPress={() => refilter(() => setReloadKey((key) => key + 1))}>
+                      {t.retry}
+                    </Button>
+                  </div>
+                ) : pool === null ? (
+                  <p className="py-8 text-center text-small text-muted">{t.loading}</p>
+                ) : (
+                  <>
+                    {visible.map((question) => {
+                      const checked = draft.includes(question.id);
+                      const meta = [`#${question.number}`, topicOf(question), t.questionType[question.type], t.difficulty[question.difficulty]].filter(Boolean);
+                      return (
+                        <div key={question.id} className={cn("flex items-start gap-2 border-b border-border py-3 last:border-b-0", previewing?.id === question.id && "-mx-5 bg-accent-soft px-5")}>
+                          <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggle(question.id)}
+                              className="mt-0.5 size-4.5 shrink-0 accent-accent"
+                            />
+                            <span className="min-w-0 flex-1">
+                              <span className="line-clamp-2 text-small text-foreground">
+                                <RichDocSummary doc={question.content} />
+                              </span>
+                              <span className="mt-0.5 block text-caption text-muted">{meta.join(" · ")}</span>
+                            </span>
+                          </label>
+                          <Button
+                            id={`picker-preview-${question.id}`}
+                            variant="ghost"
+                            size="sm"
+                            className="shrink-0"
+                            aria-label={t.previewOf(question.number)}
+                            aria-expanded={previewing?.id === question.id}
+                            aria-controls={previewing ? "picker-preview" : undefined}
+                            onPress={() => openPreview(question)}
+                          >
+                            <Eye className="size-4" /> {t.preview}
+                          </Button>
+                        </div>
+                      );
+                    })}
+                    {visible.length === 0 && <p className="py-8 text-center text-small text-muted">{t.emptyText}</p>}
+                    {pool.length < total && (
+                      <div className="flex justify-center py-3">
+                        <Button variant="secondary" size="sm" onPress={loadMore} isDisabled={loadingMore}>
+                          {loadingMore ? t.loadingMore : t.loadMore}
+                        </Button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+              {previewing && (
+                <section id="picker-preview" aria-labelledby="picker-preview-heading" className="flex min-w-0 flex-1 flex-col">
+                  <div className="flex flex-wrap items-center gap-2 border-b border-border px-5 py-2.5">
+                    <h3 id="picker-preview-heading" tabIndex={-1} className="mr-auto text-small font-semibold text-foreground max-lg:sr-only">
+                      {t.previewHeading(previewing.number)}
+                    </h3>
+                    <Button variant="ghost" size="sm" className="lg:hidden" onPress={closePreview}>
+                      <ArrowLeft className="size-4" /> {t.backToList}
+                    </Button>
+                    <Button variant={draft.includes(previewing.id) ? "secondary" : "primary"} size="sm" onPress={() => toggle(previewing.id)}>
+                      {draft.includes(previewing.id) ? t.unpick : t.pick}
+                    </Button>
+                    <Button variant="ghost" size="sm" isIconOnly className="max-lg:hidden" aria-label={t.closePreview} onPress={closePreview}>
+                      <X className="size-4" />
+                    </Button>
+                  </div>
+                  <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
+                    <QuestionPreview
+                      view={viewOfQuestion(previewing)}
+                      correctAnswerLabel={t.correctAnswer}
+                      explanationLabel={t.explanation}
+                      header={
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {previewCode && <ProgramBadge code={previewCode} />}
+                          <QuestionTypeBadge type={previewing.type} />
+                          <DifficultyBadge difficulty={previewing.difficulty} />
+                          <span className="text-caption text-muted">
+                            {[topicOf(previewing), t.idLabel(previewing.number), t.versionLabel(previewing.version), previewing.option_weighted ? t.optionWeighted : ""].filter(Boolean).join(" · ")}
                           </span>
-                          <span className="mt-0.5 block text-caption text-muted">{meta.join(" · ")}</span>
-                        </span>
-                      </label>
-                    );
-                  })}
-                  {visible.length === 0 && <p className="py-8 text-center text-small text-muted">{t.emptyText}</p>}
-                  {pool.length < total && (
-                    <div className="flex justify-center py-3">
-                      <Button variant="secondary" size="sm" onPress={loadMore} isDisabled={loadingMore}>
-                        {loadingMore ? t.loadingMore : t.loadMore}
-                      </Button>
-                    </div>
-                  )}
-                </>
+                        </div>
+                      }
+                    />
+                  </div>
+                </section>
               )}
             </Drawer.Body>
             <Drawer.Footer className="flex items-center gap-2 border-t border-border px-5 py-3.5">
