@@ -831,21 +831,27 @@ body {
 /* Kecermatan attempt items: one font-size for every item of a kolom, so size never hints at the answer.
    --item-units is the widest reference item in em (mono char 0.6, symbol 1.25 for fallback fonts, emoji/shape/image 1,
    0.25 gaps, 0.3 slack), set on the row by the page. Elements are sized in em so text and elements scale together.
-   The size comes from a reference card's content width (rows' container / --item-cols). The soal row
-   (.item-shown-row) gives its cards that same width and centres them, so a soal card never looks bigger than a
-   reference card. --fit-gap and --fit-pad mirror the rows' gap and the cards' padding + border. */
+   The size comes from a reference card's content width (rows' container / --item-cols), so the wider soal cards
+   (.item-shown-row, n - 1 cards filling the row) keep the reference scale. --fit-max is the cap, lowered so both item
+   rows fit the viewport height: each row adds 1em (line-height 1) to --fit-chrome, the rest of the screen, but never
+   below --fit-keep, where scrolling beats unreadable items. --fit-gap and --fit-pad mirror the rows' gap and the
+   cards' padding + border. */
 .item-fit {
   --fit-min: 0.375rem;
-  --fit-max: 2.5rem;
+  --fit-cap: 3.5rem;
+  --fit-keep: 2.25rem;
+  --fit-chrome: 33.5rem;
+  --fit-max: min(var(--fit-cap), max(var(--fit-keep), (100dvh - var(--fit-chrome)) / 2));
   --fit-trim: 0px;
   --fit-gap: 0.25rem;
   --fit-pad: 2px;
   --fit-card: calc((100cqi - (var(--item-cols) - 1) * var(--fit-gap)) / var(--item-cols) - var(--fit-pad));
   font-size: clamp(var(--fit-min), calc(0.98 * var(--fit-card) / var(--item-units) - var(--fit-trim)), var(--fit-max));
+  line-height: 1;
 }
 @media (min-width: 40rem) {
   .item-fit {
-    --fit-max: 2.375rem;
+    --fit-chrome: 36rem;
     --fit-trim: 2px;
     --fit-gap: 0.75rem;
     --fit-pad: calc(1rem + 2px);
@@ -854,11 +860,14 @@ body {
 .item-shown-row {
   --shown-gap: 0.25rem;
   display: flex;
-  justify-content: center;
   gap: var(--shown-gap);
 }
 .item-shown-row > * {
-  flex: 0 0 calc((100% - (var(--item-cols) - 1) * var(--shown-gap)) / var(--item-cols));
+  flex: 1 1 0;
+}
+/* Mixed items wrap at the floor; keep the reference card's wrap width so soal cards stay as tall. */
+.item-shown-row .item-fit-mixed {
+  max-width: var(--fit-card);
 }
 @media (min-width: 40rem) {
   .item-shown-row {
