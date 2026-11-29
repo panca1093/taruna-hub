@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
@@ -9,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 	"unicode/utf8"
 
@@ -175,6 +177,8 @@ type KecAnswerAck struct {
 }
 
 type KecResultFilter struct {
+	Sort      string
+	Dir       string
 	TestID    *uuid.UUID
 	ProgramID *uuid.UUID
 	Search    string
@@ -654,6 +658,23 @@ func (s *KecermatanRuntimeService) StaffResults(ctx context.Context, scope HostS
 	if filter.Limit == 0 {
 		filter.Limit = defaultKecResultLen
 	}
+	if filter.Sort == "" {
+		filter.Sort = "last_completed"
+	}
+	if filter.Dir == "" {
+		filter.Dir = "desc"
+	}
+	metric := false
+	switch filter.Sort {
+	case "last_completed", "attempts":
+	case "nilai_gabungan", "kecepatan", "ketahanan", "ketelitian":
+		metric = true
+	default:
+		fields["sort"] = ReasonKecResultQuery
+	}
+	if filter.Dir != "asc" && filter.Dir != "desc" {
+		fields["dir"] = ReasonKecResultQuery
+	}
 	if filter.Limit < 1 || filter.Limit > maxKecResultLen {
 		fields["limit"] = ReasonKecResultQuery
 	}
@@ -666,9 +687,14 @@ func (s *KecermatanRuntimeService) StaffResults(ctx context.Context, scope HostS
 	if len(fields) > 0 {
 		return nil, 0, &InputError{Fields: fields}
 	}
-	rows, total, err := s.repo.ListStudentResults(ctx, tenantID, repository.KecermatanStudentFilter{
+	repoFilter := repository.KecermatanStudentFilter{
 		TestID: filter.TestID, ProgramID: filter.ProgramID, Search: filter.Search, Limit: filter.Limit, Offset: filter.Offset,
-	})
+		OrderByAttempts: filter.Sort == "attempts", Ascending: filter.Dir == "asc",
+	}
+	if metric {
+		repoFilter.Limit, repoFilter.Offset = 0, 0
+	}
+	rows, total, err := s.repo.ListStudentResults(ctx, tenantID, repoFilter)
 	if err != nil {
 		return nil, 0, kecError(err)
 	}
@@ -684,7 +710,51 @@ func (s *KecermatanRuntimeService) StaffResults(ctx context.Context, scope HostS
 	for i, row := range rows {
 		out[i] = kecSummaryOf(row, attempts[pairs[i]])
 	}
+	if metric {
+		sortKecProgress(out, filter.Sort, filter.Dir)
+		start := min(filter.Offset, len(out))
+		out = out[start : start+min(filter.Limit, len(out)-start)]
+	}
 	return out, total, nil
+}
+
+func sortKecProgress(rows []KecStudentSummary, key, dir string) {
+	value := func(p *KecProgress) float64 {
+		switch key {
+		case "kecepatan":
+			return p.Kecepatan
+		case "ketahanan":
+			return p.Ketahanan
+		case "ketelitian":
+			return p.Ketelitian
+		default:
+			return p.NilaiGabungan
+		}
+	}
+	slices.SortStableFunc(rows, func(a, b KecStudentSummary) int {
+		if a.Progress == nil && b.Progress != nil {
+			return 1
+		}
+		if a.Progress != nil && b.Progress == nil {
+			return -1
+		}
+		if a.Progress != nil && b.Progress != nil {
+			c := cmp.Compare(value(a.Progress), value(b.Progress))
+			if dir == "desc" {
+				c = -c
+			}
+			if c != 0 {
+				return c
+			}
+		}
+		if c := cmp.Compare(a.StudentName, b.StudentName); c != 0 {
+			return c
+		}
+		if c := cmp.Compare(a.StudentID.String(), b.StudentID.String()); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.TestID.String(), b.TestID.String())
+	})
 }
 
 // StaffStudentResults is one student's progress and completed attempts on one test. A student or test outside

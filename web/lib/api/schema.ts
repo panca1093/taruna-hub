@@ -6791,7 +6791,10 @@ export interface paths {
          * Kecermatan results of the tenant, one row per student and test
          * @description Admin and Operator. A student who attempted a test more than once is one row: the attempts are the detail
          *     behind it (`GET /api/v1/admin/kecermatan-results/students/{student_id}/tests/{test_id}`). Only students with
-         *     at least one completed attempt appear. Most recently active first (`last_completed_at`), then by name.
+         *     at least one completed attempt appear. Default ordering is last_completed desc. Sorting applies to the
+         *     entire filtered dataset before pagination. attempts counts completed attempts, not attempt numbers.
+         *     Metric keys use the displayed progress (rounded mean of up to five most recent completed attempts).
+         *     For every key and direction, ties use student name asc, student ID asc, test ID asc; nil progress is last.
          *     `test_id` and `program_id` narrow the rows; `q` is a case-insensitive substring of the student's name, with
          *     `%` and `_` literal. The composite scores are the student's progress on that test, computed exactly as the
          *     student sees them. No student-facing review is exposed here.
@@ -6799,6 +6802,8 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
+                    sort?: "last_completed" | "attempts" | "nilai_gabungan" | "kecepatan" | "ketahanan" | "ketelitian";
+                    dir?: "asc" | "desc";
                     test_id?: string;
                     program_id?: string;
                     q?: string;

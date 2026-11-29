@@ -23,12 +23,14 @@ var ErrKecermatanCredit = errors.New("no kecermatan credit to consume")
 
 // KecermatanStudentFilter is already validated by the service; the repository only turns it into SQL.
 type KecermatanStudentFilter struct {
-	StudentID *uuid.UUID
-	TestID    *uuid.UUID
-	ProgramID *uuid.UUID
-	Search    string
-	Limit     int
-	Offset    int
+	OrderByAttempts bool
+	Ascending       bool
+	StudentID       *uuid.UUID
+	TestID          *uuid.UUID
+	ProgramID       *uuid.UUID
+	Search          string
+	Limit           int
+	Offset          int
 }
 
 // KecermatanPair is one student on one test.
@@ -528,11 +530,25 @@ func (r *KecermatanRuntimeRepository) ListStudentResults(ctx context.Context, te
 	if err := r.db.QueryRow(ctx, `SELECT count(*) FROM (SELECT 1`+from+`) g`, args...).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("count kecermatan student results: %w", err)
 	}
-	args = append(args, f.Limit, f.Offset)
+	order := "max(r.completed_at)"
+	if f.OrderByAttempts {
+		order = "count(*)"
+	}
+	if f.Ascending {
+		order += " ASC"
+	} else {
+		order += " DESC"
+	}
+	order += ", u.name, r.user_id, r.test_id"
+	page := ""
+	if f.Limit > 0 {
+		args = append(args, f.Limit, f.Offset)
+		page = fmt.Sprintf(" LIMIT $%d OFFSET $%d", len(args)-1, len(args))
+	}
 	rows, err := r.db.Query(ctx, `SELECT r.user_id, u.name, u.avatar_key, u.gender, u.birth_date, r.test_id, t.title, t.program_id,
 	pr.code, pr.name, count(*), max(r.completed_at),
 	GREATEST(COALESCE(e.attempts_purchased, 0) - COALESCE(e.attempts_used, 0), 0)`+from+
-		fmt.Sprintf(` ORDER BY max(r.completed_at) DESC, u.name, r.user_id, r.test_id LIMIT $%d OFFSET $%d`, len(args)-1, len(args)), args...)
+		" ORDER BY "+order+page, args...)
 	if err != nil {
 		return nil, 0, fmt.Errorf("list kecermatan student results: %w", err)
 	}

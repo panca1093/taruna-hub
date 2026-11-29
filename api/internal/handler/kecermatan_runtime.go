@@ -459,7 +459,7 @@ func (h *Handler) StaffKecermatanResults(c echo.Context) error {
 	if !ok {
 		return httpx.Unauthorized(sessionInvalid)
 	}
-	filter := service.KecResultFilter{Search: c.QueryParam("q")}
+	filter := service.KecResultFilter{Search: c.QueryParam("q"), Sort: c.QueryParam("sort"), Dir: c.QueryParam("dir")}
 	fields := map[string]string{}
 	for name, target := range map[string]**uuid.UUID{"test_id": &filter.TestID, "program_id": &filter.ProgramID} {
 		raw := c.QueryParam(name)
