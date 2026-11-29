@@ -317,6 +317,8 @@ The question editor is an observed specialized pattern: compact formatting toolb
 
 ### 6.4 Tables, lists, and filters
 
+Explicit list navigation uses `components/pagination.tsx`: 20 (default), 50 or 100 rows, a localized start–end / total status and Previous / Next buttons disabled at bounds. Hide it at zero total; use the DataTable footer for tables. Page state is local, rows replace rather than append, scope or size changes reset to page one, and a shrinking total clamps to the last page. Pending pages show a loading state rather than relabelling old rows; stale requests cannot replace newer data.
+
 [DataTable](../web/components/data-table.tsx) is a simple rendering component, not a complete data-grid system.
 
 - Surface wrapper, 9px radius, 1px border, inner horizontal scroll container.
