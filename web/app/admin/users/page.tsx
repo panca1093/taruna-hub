@@ -48,7 +48,7 @@ export default function UsersPage() {
 
   const roleLabel = (role: AdminUser["role"]) => (role === "admin" ? t.roleAdmin : t.roleOperator);
   const activeFilter = status === "all" ? undefined : status === "active";
-  const pagination = usePagination([query, role, activeFilter]);
+  const pagination = usePagination([query, role, activeFilter], reloadKey);
 
   useEffect(() => {
     let cancelled = false;
@@ -58,6 +58,7 @@ export default function UsersPage() {
       .then((page) => {
         if (cancelled) return;
         if (!pagination.acceptTotal(page.total)) return;
+        setLoadFailed(false);
         setRows(page.users);
         setTotal(page.total);
       })

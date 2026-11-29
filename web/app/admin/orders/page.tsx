@@ -53,7 +53,7 @@ export default function OrdersPage() {
     q: search.trim() || undefined,
   };
   const filtered = Object.values(query).some(Boolean);
-  const pagination = usePagination(query);
+  const pagination = usePagination(query, reloadKey);
 
   useEffect(() => {
     let cancelled = false;
@@ -63,6 +63,7 @@ export default function OrdersPage() {
       .then((page) => {
         if (cancelled) return;
         if (!pagination.acceptTotal(page.total)) return;
+        setLoadFailed(false);
         setRows(page.orders);
         setTotal(page.total);
       })
@@ -98,6 +99,7 @@ export default function OrdersPage() {
   };
 
   const settle = (updated: Order) => {
+    setReloadKey((key) => key + 1);
     setRows((prev) =>
       (prev ?? []).flatMap((o) => (o.id !== updated.id ? [o] : !filter.status || filter.status === updated.status ? [updated] : [])),
     );

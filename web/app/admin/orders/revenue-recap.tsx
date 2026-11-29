@@ -27,8 +27,8 @@ export function RevenueRecapSection() {
   const [recap, setRecap] = useState<RevenueRecap | null>(null);
   const [days, setDays] = useState<Day[]>([]);
   const [failed, setFailed] = useState("");
-  const pagination = usePagination(range);
   const [reloadKey, setReloadKey] = useState(0);
+  const pagination = usePagination(range, reloadKey);
 
   useEffect(() => {
     let cancelled = false;

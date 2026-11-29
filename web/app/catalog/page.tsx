@@ -35,10 +35,11 @@ function CatalogContent() {
 
   const [options, setOptions] = useState<PublicProgram[] | null>(null);
   const [total, setTotal] = useState(0);
-  const pagination = usePagination([programCode, type, appliedSearch]);
+
   const [rows, setRows] = useState<PublicProduct[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const pagination = usePagination([programCode, type, appliedSearch], reloadKey);
 
   useEffect(() => {
     let cancelled = false;
@@ -84,6 +85,7 @@ function CatalogContent() {
       .then((page) => {
         if (cancelled) return;
         if (!pagination.acceptTotal(page.total)) return;
+        setLoadFailed(false);
         setTotal(page.total);
         setRows(page.products);
       })

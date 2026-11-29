@@ -36,13 +36,14 @@ export default function StudentWalletPage() {
   const [filter, setFilter] = useState<FilterValue>({});
   const [hasData, setHasData] = useState(false);
   const kind = (filter.kind || undefined) as WalletEntry["kind"] | undefined;
-  const pagination = usePagination(kind);
+  const pagination = usePagination(kind, reloadKey);
   useEffect(() => {
     let cancelled = false;
     Promise.all([api.wallet.get(), api.wallet.entries({ kind, limit: pagination.size, offset: pagination.offset }), api.topups.list({ limit: 50 })])
       .then(([head, page, requests]) => {
         if (cancelled) return;
         if (!pagination.acceptTotal(page.total)) return;
+        setLoadFailed(false);
         setWallet(head);
         setEntries(page.entries);
         setTotal(page.total);

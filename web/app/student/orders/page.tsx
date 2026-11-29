@@ -39,7 +39,7 @@ export default function StudentOrdersPage() {
     q: search || undefined,
   };
   const filtered = Object.values(query).some(Boolean);
-  const pagination = usePagination(query);
+  const pagination = usePagination(query, reloadKey);
 
   useEffect(() => {
     let cancelled = false;
@@ -49,6 +49,7 @@ export default function StudentOrdersPage() {
       .then((page) => {
         if (cancelled) return;
         if (!pagination.acceptTotal(page.total)) return;
+        setLoadFailed(false);
         setOrders(page.orders);
         setTotal(page.total);
         if (page.total > 0 || filtered) setHasData(true);

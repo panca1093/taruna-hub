@@ -48,7 +48,7 @@ export default function TryoutsListPage() {
     ...(filter.status ? { status: filter.status as "draft" | "published" } : {}),
   };
   const filtered = Object.keys(filters).length > 0;
-  const pagination = usePagination(filters);
+  const pagination = usePagination(filters, reloadKey);
 
   useEffect(() => {
     let cancelled = false;
@@ -73,6 +73,7 @@ export default function TryoutsListPage() {
       .then((page) => {
         if (cancelled) return;
         if (!pagination.acceptTotal(page.total)) return;
+        setLoadFailed(false);
         setRows(page.tryouts);
         setTotal(page.total);
       })

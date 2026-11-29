@@ -74,7 +74,7 @@ export default function ProductsPage() {
   });
   const [filter, setFilter] = useState<FilterValue>({});
   const filtered = search.trim() !== "" || !!filter.program_id || !!filter.type || !!filter.status;
-  const pagination = usePagination([filter, search]);
+  const pagination = usePagination([filter, search], reloadKey);
   const filters: ProductFilters = {
     ...(filter.program_id ? { program_id: filter.program_id } : {}),
     ...(filter.type ? { type: filter.type as ProductFilters["type"] } : {}),
@@ -118,6 +118,7 @@ export default function ProductsPage() {
       .then((page) => {
         if (cancelled) return;
         if (!pagination.acceptTotal(page.total)) return;
+        setLoadFailed(false);
         setRows(page.products);
         setTotal(page.total);
       })
@@ -282,6 +283,7 @@ export default function ProductsPage() {
       });
       setRows((prev) => prev?.map((row) => (row.id === updated.id ? updated : row)) ?? []);
       toast.success(updated.is_active ? t.katalogOn : t.katalogOff);
+      setReloadKey((key) => key + 1);
     } catch (err) {
       toast.danger(t.toastToggleFailedTitle, { description: errorText(err, t.loadErrorDescription) });
     }

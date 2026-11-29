@@ -72,7 +72,7 @@ export default function QuestionsPage() {
   }, []);
 
   const filters = { ...questionFilterQuery(filter), ...(search.trim() === "" ? {} : { q: search.trim() }) };
-  const pagination = usePagination(filters);
+  const pagination = usePagination(filters, reloadKey);
 
   useEffect(() => {
     let cancelled = false;
@@ -98,6 +98,7 @@ export default function QuestionsPage() {
       .then((page) => {
         if (cancelled) return;
         if (!pagination.acceptTotal(page.total)) return;
+        setLoadFailed(false);
         setRows(page.questions);
         setTotal(page.total);
       })

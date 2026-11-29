@@ -49,7 +49,7 @@ export default function ResultsPage() {
   const [loadFailed, setLoadFailed] = useState(false);
 
   const [reloadKey, setReloadKey] = useState(0);
-  const pagination = usePagination([tryoutFilter, programFilter, search]);
+  const pagination = usePagination([tryoutFilter, programFilter, search], reloadKey);
   const filters = {
     tryout_id: tryoutFilter === "all" ? undefined : tryoutFilter,
     program_id: programFilter === "all" ? undefined : programFilter,

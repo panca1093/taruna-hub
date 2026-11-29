@@ -50,7 +50,7 @@ export default function KecermatanResultsPage() {
   const [loadFailed, setLoadFailed] = useState(false);
 
   const [reloadKey, setReloadKey] = useState(0);
-  const pagination = usePagination([testFilter, programFilter, search, sort, dir]);
+  const pagination = usePagination([testFilter, programFilter, search, sort, dir], reloadKey);
 
   useEffect(() => {
     const timer = setTimeout(() => {

@@ -46,7 +46,7 @@ export default function TopupsPage() {
     q: search.trim() || undefined,
   };
   const filtered = Object.values(query).some(Boolean);
-  const pagination = usePagination(query);
+  const pagination = usePagination(query, reloadKey);
 
   useEffect(() => {
     let cancelled = false;
@@ -56,6 +56,7 @@ export default function TopupsPage() {
       .then((page) => {
         if (cancelled) return;
         if (!pagination.acceptTotal(page.total)) return;
+        setLoadFailed(false);
         setRows(page.topups);
         setTotal(page.total);
       })
@@ -90,6 +91,7 @@ export default function TopupsPage() {
   };
 
   const settle = (updated: Topup) => {
+    setReloadKey((key) => key + 1);
     setRows((prev) =>
       (prev ?? []).flatMap((x) => (x.id !== updated.id ? [x] : !filter.status || filter.status === updated.status ? [updated] : [])),
     );

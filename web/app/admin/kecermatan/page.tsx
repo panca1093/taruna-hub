@@ -41,7 +41,7 @@ export default function KecermatanListPage() {
   });
   const [filter, setFilter] = useState<FilterValue>({});
   const filtered = search.trim() !== "" || !!filter.program_id || !!filter.item_type;
-  const pagination = usePagination([search, filter]);
+  const pagination = usePagination([search, filter], reloadKey);
   const filters = {
     ...(filter.program_id ? { program_id: filter.program_id } : {}),
     ...(filter.item_type ? { item_type: filter.item_type as KecermatanItemType } : {}),
@@ -71,6 +71,7 @@ export default function KecermatanListPage() {
       .then((page) => {
         if (cancelled) return;
         if (!pagination.acceptTotal(page.total)) return;
+        setLoadFailed(false);
         setRows(page.tests);
         setTotal(page.total);
       })

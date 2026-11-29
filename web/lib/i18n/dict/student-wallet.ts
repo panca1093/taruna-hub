@@ -40,8 +40,7 @@ const id = {
     adjustment: "Penyesuaian staf",
     payment_exception: "Koreksi pembayaran",
   } as Record<string, string>,
-  loadMore: "Muat lebih banyak",
-  loadingMore: "Memuat…",
+
   loading: "Memuat saldo…",
   loadErrorTitle: "Saldo gagal dimuat",
   loadErrorDescription: "Periksa koneksi lalu coba lagi.",
@@ -86,8 +85,7 @@ const en: typeof id = {
     adjustment: "Staff adjustment",
     payment_exception: "Payment correction",
   },
-  loadMore: "Load more",
-  loadingMore: "Loading…",
+
   loading: "Loading your balance…",
   loadErrorTitle: "Balance could not be loaded",
   loadErrorDescription: "Check the connection and try again.",

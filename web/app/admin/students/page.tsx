@@ -56,7 +56,7 @@ export default function StudentsPage() {
   const [grantTarget, setGrantTarget] = useState<AdminUser | null>(null);
   const [accessKey, setAccessKey] = useState(0);
   const activeFilter = status === "all" ? undefined : status === "active";
-  const pagination = usePagination([query, activeFilter]);
+  const pagination = usePagination([query, activeFilter], reloadKey);
 
   const [detail, setDetail] = useState<AdminUser | null>(null);
   const [detailEntries, setDetailEntries] = useState<WalletEntry[] | null>(null);
@@ -78,6 +78,7 @@ export default function StudentsPage() {
       .then((page) => {
         if (cancelled) return;
         if (!pagination.acceptTotal(page.total)) return;
+        setLoadFailed(false);
         setRows(page.users);
         setTotal(page.total);
       })

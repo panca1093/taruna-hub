@@ -5,7 +5,7 @@ import { useLocale } from "@/lib/i18n/locale-context";
 const id = {
   pageTitle: "Pesanan",
   pageDescription: "Periksa nominal dan bukti sebelum mengambil keputusan.",
-  shownOf: (n: number, total: number) => `Menampilkan ${n} dari ${total} pesanan`,
+
   tabPending: "Menunggu",
   tabConfirmed: "Terkonfirmasi",
   tabCancelled: "Dibatalkan",
@@ -46,8 +46,7 @@ const id = {
   loadErrorTitle: "Pesanan gagal dimuat",
   loadErrorDescription: "Periksa koneksi lalu coba lagi.",
   retry: "Coba lagi",
-  loadMore: "Muat lebih banyak",
-  loadingMore: "Memuat…",
+
   actionFailed: "Aksi gagal",
   cancelReasonLabel: "Alasan pembatalan",
   cancelReasonHint: "Alasan dikirim ke siswa bersama notifikasi pembatalan.",
@@ -76,7 +75,7 @@ const id = {
 const en: typeof id = {
   pageTitle: "Orders",
   pageDescription: "Compare the amount and proof before you decide.",
-  shownOf: (n: number, total: number) => `Showing ${n} of ${total} orders`,
+
   tabPending: "Pending",
   tabConfirmed: "Confirmed",
   tabCancelled: "Cancelled",
@@ -117,8 +116,7 @@ const en: typeof id = {
   loadErrorTitle: "Orders could not be loaded",
   loadErrorDescription: "Check your connection and try again.",
   retry: "Try again",
-  loadMore: "Load more",
-  loadingMore: "Loading…",
+
   actionFailed: "Action failed",
   cancelReasonLabel: "Cancellation reason",
   cancelReasonHint: "The reason is sent to the student with the cancellation notice.",

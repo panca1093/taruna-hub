@@ -69,7 +69,7 @@ export function QuestionPickerDrawer({
   const searchRef = useRef<HTMLInputElement>(null);
 
   const filters = useCallback(() => ({ ...questionFilterQuery(filter), ...(search.trim() === "" ? {} : { q: search.trim() }) }), [filter, search]);
-  const pagination = usePagination([filter, search]);
+  const pagination = usePagination([filter, search], reloadKey);
 
   useEffect(() => {
     if (!isOpen) return;
