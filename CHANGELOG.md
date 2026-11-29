@@ -2,6 +2,18 @@
 
 Notable changes to the Taruna Eduka tryout platform, newest first. Each version is a git tag; pushing a `v*` tag builds the deploy images.
 
+## v0.1.9 — 2026-11-29
+
+### Added
+
+- **Preview questions while building a tryout.** Admins can open the full question, answer options, correct answer and explanation from the question picker without selecting it. They can select or remove the question from the preview; the selection stays in sync with the picker. On desktop the preview sits beside the list, and on mobile it replaces the list with a way back.
+
+### Changed
+
+- **Kecermatan items are easier to read.** The four shown item cards spread evenly across the centered test column beneath the five reference cards. Item content can grow up to 56px while keeping the same scale in both rows. Answer buttons, timing and scoring are unchanged.
+
+> **Deploy note:** no database migration, API change or new environment setting in this release. Pushing the version tag builds the API and web images; production deployment remains a separate manual step.
+
 ## v0.1.8 — 2026-11-24
 
 ### Changed
