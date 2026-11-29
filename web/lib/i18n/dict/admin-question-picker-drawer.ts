@@ -31,6 +31,18 @@ const id = {
   retry: "Coba Lagi",
   cancel: "Batal",
   confirm: (n: number) => `Simpan ${n} Soal`,
+  preview: "Lihat soal",
+  previewOf: (n: number) => `Lihat soal #${n}`,
+  previewHeading: (n: number) => `Soal #${n}`,
+  backToList: "Kembali ke daftar",
+  closePreview: "Tutup pratinjau",
+  pick: "Pilih soal ini",
+  unpick: "Hapus dari pilihan",
+  correctAnswer: "Jawaban benar",
+  explanation: "Pembahasan",
+  idLabel: (n: number) => `ID ${n}`,
+  versionLabel: (n: number) => `versi ${n}`,
+  optionWeighted: "bobot per opsi",
 };
 
 const en: typeof id = {
@@ -62,6 +74,18 @@ const en: typeof id = {
   retry: "Try Again",
   cancel: "Cancel",
   confirm: (n: number) => `Save ${n} Questions`,
+  preview: "View question",
+  previewOf: (n: number) => `View question #${n}`,
+  previewHeading: (n: number) => `Question #${n}`,
+  backToList: "Back to list",
+  closePreview: "Close preview",
+  pick: "Select this question",
+  unpick: "Remove from selection",
+  correctAnswer: "Correct answer",
+  explanation: "Explanation",
+  idLabel: (n: number) => `ID ${n}`,
+  versionLabel: (n: number) => `version ${n}`,
+  optionWeighted: "per-option weight",
 };
 
 export function useAdminQuestionPickerDrawerT() {

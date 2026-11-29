@@ -1,43 +1,25 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, toast } from "@heroui/react";
-import { AlertTriangle, CheckCircle2, CloudOff, Eye, FileQuestion, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, CloudOff, Eye, FileQuestion, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { RequireRole } from "@/components/require-role";
 import { DataTable, type Column } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
-import { RichDoc as RichDocView, RichDocSummary } from "@/components/rich-doc";
+import { RichDocSummary } from "@/components/rich-doc";
 import { DifficultyBadge, ProgramBadge, QuestionTypeBadge } from "@/components/status-badge";
+import { QuestionPreview, viewOfQuestion, type PreviewView } from "@/components/admin/question-preview";
 import { FormModal } from "@/components/ui/form-modal";
 import { emptyQuestionFilter, QuestionFilterMenu, questionFilterQuery } from "@/components/admin/question-filter-menu";
 import { QuestionEditor, type QuestionDraft, draftOf, emptyDraft } from "@/components/admin/question-editor";
 import { ImportQuestionsModal } from "@/components/admin/import-questions-modal";
 import { api, ApiError, errorText, type Program, type Question } from "@/lib/api/client";
 import { useDebounced } from "@/lib/use-debounced";
-import { cn } from "@/lib/cn";
-import { isDocEmpty, type RichDoc } from "@/lib/rich-doc";
+import { isDocEmpty } from "@/lib/rich-doc";
 import { useAdminQuestionsPageT } from "@/lib/i18n/dict/admin-questions-page";
 
 const PAGE_SIZE = 50;
-
-interface PreviewView {
-  type: Question["type"];
-  content: RichDoc;
-  options: { id: string; label: RichDoc; points?: number }[];
-  correct: string[];
-  optionWeighted: boolean;
-  explanation: RichDoc;
-}
-
-const viewOfQuestion = (question: Question): PreviewView => ({
-  type: question.type,
-  content: question.content,
-  options: question.options,
-  correct: question.correct,
-  optionWeighted: question.option_weighted,
-  explanation: question.explanation,
-});
 
 // Mirrors what bodyOf sends: empty options are dropped, except the fixed true/false pair.
 const viewOfDraft = (draft: QuestionDraft): PreviewView => ({
@@ -50,68 +32,6 @@ const viewOfDraft = (draft: QuestionDraft): PreviewView => ({
   optionWeighted: draft.type === "pg" && draft.optionWeighted,
   explanation: draft.explanation,
 });
-
-function QuestionPreview({
-  view,
-  header,
-  correctAnswerLabel,
-  explanationLabel,
-}: {
-  view: PreviewView;
-  header: ReactNode;
-  correctAnswerLabel: string;
-  explanationLabel: string;
-}) {
-  return (
-    <>
-      {header}
-      <RichDocView doc={view.content} className="leading-relaxed text-foreground" />
-      {view.type === "isian" ? (
-        <div className="rounded-control border border-success/30 bg-success-soft px-3.5 py-3 text-small">
-          <p className="mb-1 text-label font-medium tracking-wide text-success-soft-foreground uppercase">{correctAnswerLabel}</p>
-          {view.correct.map((answer) => (
-            <p key={answer} className="font-medium text-success-soft-foreground">{answer}</p>
-          ))}
-        </div>
-      ) : view.optionWeighted ? (
-        <div className="space-y-2">
-          {view.options.map((option) => (
-            <div key={option.id} className="flex items-center gap-2.5 rounded-control border border-border px-3.5 py-2.5 text-small">
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-caption font-semibold text-accent-soft-foreground">
-                {option.points ?? 1}
-              </span>
-              <RichDocView doc={option.label} className="min-w-0 flex-1 text-foreground" />
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="space-y-2">
-          {view.options.map((option) => {
-            const correct = view.correct.includes(option.id);
-            return (
-              <div
-                key={option.id}
-                className={cn(
-                  "flex items-center gap-2.5 rounded-control border px-3.5 py-2.5 text-small",
-                  correct ? "border-success/40 bg-success-soft" : "border-border",
-                )}
-              >
-                {correct ? <CheckCircle2 className="size-4 shrink-0 text-success" /> : <span className="size-4 shrink-0" />}
-                <RichDocView doc={option.label} className={cn("min-w-0 flex-1", correct ? "font-medium text-success-soft-foreground" : "text-foreground")} />
-              </div>
-            );
-          })}
-        </div>
-      )}
-      {!isDocEmpty(view.explanation) && (
-        <div className="rounded-control border border-dashed border-border bg-surface-secondary px-3.5 py-3 text-small">
-          <p className="mb-1 text-label font-medium tracking-wide text-muted uppercase">{explanationLabel}</p>
-          <RichDocView doc={view.explanation} />
-        </div>
-      )}
-    </>
-  );
-}
 
 export default function QuestionsPage() {
   const t = useAdminQuestionsPageT();
