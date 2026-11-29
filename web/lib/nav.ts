@@ -7,6 +7,7 @@ import {
   ClipboardList,
   FileQuestion,
   Gauge,
+  House,
   Layers,
   LayoutGrid,
   PanelsTopLeft,
@@ -50,7 +51,7 @@ export const studentNav: NavItem[] = [
 
 // Group ids double as dictionary keys ("group:<id>") in lib/i18n/dict/nav.ts.
 const adminGroups: NavGroup[] = [
-  { id: "overview", items: [{ href: "/admin", label: "Ringkasan", icon: LayoutDashboard, exact: true }] },
+  { id: "overview", items: [{ href: "/admin", label: "Ringkasan", icon: House, exact: true }] },
   {
     id: "operations",
     icon: MonitorDot,

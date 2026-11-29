@@ -199,6 +199,10 @@ export type TopupBody = components["schemas"]["TopupCreateRequest"];
 export type Asset = components["schemas"]["Asset"];
 export type AssetLink = components["schemas"]["AssetURL"];
 
+export type KecermatanResultFilters = NonNullable<paths["/api/v1/admin/kecermatan-results"]["get"]["parameters"]["query"]>;
+type TryoutExportFilters = NonNullable<paths["/api/v1/admin/results/export"]["get"]["parameters"]["query"]>;
+type KecermatanExportFilters = NonNullable<paths["/api/v1/admin/kecermatan-results/export"]["get"]["parameters"]["query"]>;
+
 /** Filters of `GET /api/v1/admin/results`; an absent field is not sent at all. */
 export type StaffResultFilters = Omit<
   NonNullable<paths["/api/v1/admin/results"]["get"]["parameters"]["query"]>,
@@ -409,7 +413,7 @@ async function authed<T>(path: keyof paths, init: RequestInit = {}): Promise<T> 
 }
 
 /** A file download: the same auth and one-refresh retry as `authed`, but the body is not JSON. */
-async function authedBlob(path: keyof paths): Promise<Blob> {
+async function authedBlob(path: keyof paths, onFilename?: (filename: string) => void): Promise<Blob> {
   const send = () =>
     fetch(`${baseUrl()}${path}`, {
       credentials: "include",
@@ -418,7 +422,7 @@ async function authedBlob(path: keyof paths): Promise<Blob> {
   const used = accessToken;
   if (used !== null) {
     const res = await send();
-    if (res.status !== 401) return blobOf(res);
+    if (res.status !== 401) return blobOf(res, onFilename);
   }
   if (accessToken === used) await refresh();
   const res = await send();
@@ -426,15 +430,26 @@ async function authedBlob(path: keyof paths): Promise<Blob> {
     accessToken = null;
     sessionLost?.();
   }
-  return blobOf(res);
+  return blobOf(res, onFilename);
 }
 
-async function blobOf(res: Response): Promise<Blob> {
+async function blobOf(res: Response, onFilename?: (filename: string) => void): Promise<Blob> {
   if (!res.ok) {
     const body: unknown = await res.json().catch(() => null);
     throw new ApiError(res.status, envelopeError(body) ?? fallbackError(res.status));
   }
+  const disposition = res.headers.get("Content-Disposition") ?? "";
+  const encoded = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+  const plain = disposition.match(/filename="([^"]+)"|filename=([^;]+)/i);
+  if (encoded) onFilename?.(decodeURIComponent(encoded));
+  else if (plain) onFilename?.((plain[1] ?? plain[2]).trim());
   return res.blob();
+}
+
+async function resultWorkbook(path: keyof paths) {
+  let filename = "hasil.xlsx";
+  const blob = await authedBlob(path, (value) => { filename = value; });
+  return { blob, filename };
 }
 
 function envelopeError(body: unknown): ErrorEnvelope["error"] | undefined {
@@ -731,6 +746,7 @@ export const api = {
 
   /** Staff results: one row per student and tryout with the current rank, the per-student detail, and the per-tryout leaderboard. */
   results: {
+    export: (filters: TryoutExportFilters = {}) => resultWorkbook(`/api/v1/admin/results/export${queryOf(filters)}` as keyof paths),
     list: (filters: StaffResultFilters = {}) =>
       authed<StaffResultStudentList>(`/api/v1/admin/results${queryOf(filters)}` as keyof paths),
     student: (studentId: string, tryoutId: string) =>
@@ -745,7 +761,8 @@ export const api = {
 
   /** Completed kecermatan attempts of the tenant: one row per student and test, with the attempts behind `student`. */
   kecermatanResults: {
-    list: (filters: { test_id?: string; program_id?: string; q?: string; limit?: number; offset?: number } = {}) =>
+    export: (filters: KecermatanExportFilters = {}) => resultWorkbook(`/api/v1/admin/kecermatan-results/export${queryOf(filters)}` as keyof paths),
+    list: (filters: KecermatanResultFilters = {}) =>
       authed<KecermatanStaffStudentList>(`/api/v1/admin/kecermatan-results${queryOf(filters)}` as keyof paths),
     student: (studentId: string, testId: string) =>
       authed<KecermatanStaffStudentDetail>(kecermatanStudentPath(studentId, testId)),

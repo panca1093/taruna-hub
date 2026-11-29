@@ -18,6 +18,49 @@ type ResultRepository struct {
 	db *pgxpool.Pool
 }
 
+type ResultExportRow struct {
+	model.StaffAttempt
+	StudentID      uuid.UUID
+	StudentName    string
+	TryoutID       uuid.UUID
+	TryoutTitle    string
+	ProgramCode    string
+	ScoringVersion int
+}
+
+func (r *ResultRepository) ExportAttempts(ctx context.Context, q dbtx, tenantID uuid.UUID, f StaffResultFilter) ([]ResultExportRow, error) {
+	if tenantID == uuid.Nil {
+		return nil, ErrScopeRequired
+	}
+	search := ""
+	if f.Search != "" {
+		search = likePattern(f.Search)
+	}
+	rows, err := q.Query(ctx, `SELECT r.user_id, u.name, r.tryout_id, t.title, p.code,
+	 r.session_id, r.attempt_number, r.score::float8, r.scoring_mode, r.scoring_version, r.completed_at,`+fmt.Sprintf(tallySQL, "r.session_id")+`
+	 FROM tryout_results r
+	 JOIN users u ON u.id = r.user_id AND u.tenant_id = r.tenant_id
+	 JOIN tryouts t ON t.id = r.tryout_id AND t.tenant_id = r.tenant_id
+	 JOIN programs p ON p.id = t.program_id AND p.tenant_id = r.tenant_id
+	 WHERE r.tenant_id = $1 AND ($2::uuid IS NULL OR r.tryout_id = $2)
+	 AND ($3::uuid IS NULL OR t.program_id = $3) AND ($4 = '' OR u.name ILIKE $4 ESCAPE '\')
+	 ORDER BY u.name, r.user_id, t.title, r.tryout_id, r.attempt_number LIMIT $5`, tenantID, f.TryoutID, f.ProgramID, search, f.Limit)
+	if err != nil {
+		return nil, fmt.Errorf("read export attempts: %w", err)
+	}
+	defer rows.Close()
+	out := []ResultExportRow{}
+	for rows.Next() {
+		var a ResultExportRow
+		if err := rows.Scan(&a.StudentID, &a.StudentName, &a.TryoutID, &a.TryoutTitle, &a.ProgramCode,
+			&a.SessionID, &a.AttemptNumber, &a.Score, &a.ScoringMode, &a.ScoringVersion, &a.CompletedAt, &a.Correct, &a.Answered, &a.Total); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
 func NewResultRepository(db *pgxpool.Pool) *ResultRepository {
 	return &ResultRepository{db: db}
 }

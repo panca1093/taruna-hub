@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
@@ -9,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 	"unicode/utf8"
 
@@ -175,6 +177,8 @@ type KecAnswerAck struct {
 }
 
 type KecResultFilter struct {
+	Sort      string
+	Dir       string
 	TestID    *uuid.UUID
 	ProgramID *uuid.UUID
 	Search    string
@@ -568,6 +572,80 @@ func (s *KecermatanRuntimeService) Review(ctx context.Context, scope HostScope, 
 	return out, err
 }
 
+func (s *KecermatanRuntimeService) Export(ctx context.Context, scope HostScope, principal model.Principal, f KecResultFilter) (ResultWorkbook, error) {
+	return s.export(ctx, scope, principal, f, ResultExportMaxRows)
+}
+
+func (s *KecermatanRuntimeService) export(ctx context.Context, scope HostScope, principal model.Principal, f KecResultFilter, cap int) (ResultWorkbook, error) {
+	tenantID, err := staffTenant(scope, principal)
+	if err != nil {
+		return ResultWorkbook{}, err
+	}
+	if utf8.RuneCountInString(f.Search) > maxKecSearchRunes {
+		return ResultWorkbook{}, &InputError{Fields: map[string]string{"q": ReasonKecResultQuery}}
+	}
+	rows, err := s.repo.ExportAttempts(ctx, tenantID, repository.KecermatanStudentFilter{TestID: f.TestID, ProgramID: f.ProgramID, Search: f.Search, Limit: cap + 1})
+	if err != nil {
+		return ResultWorkbook{}, kecError(err)
+	}
+	if err := checkedExportRows(len(rows), cap); err != nil {
+		return ResultWorkbook{}, err
+	}
+	kolom := map[uuid.UUID][]model.KecKolom{}
+	for start := 0; start < len(rows); start += 1000 {
+		var ids []uuid.UUID
+		for _, a := range rows[start:min(start+1000, len(rows))] {
+			ids = append(ids, a.SessionID)
+		}
+		got, err := s.repo.ExportKolom(ctx, tenantID, ids)
+		if err != nil {
+			return ResultWorkbook{}, kecError(err)
+		}
+		for id, k := range got {
+			kolom[id] = k
+		}
+	}
+	var table [][]any
+	var sheets []attemptSheet
+	byTest := map[uuid.UUID]int{}
+	counts := map[uuid.UUID]int{}
+	for _, a := range rows {
+		if _, ok := byTest[a.TestID]; !ok {
+			byTest[a.TestID] = len(sheets)
+			sheets = append(sheets, attemptSheet{Title: a.TestTitle})
+		}
+		for _, k := range kolom[a.SessionID] {
+			counts[a.TestID] = max(counts[a.TestID], k.Number)
+		}
+	}
+	for id, i := range byTest {
+		sheets[i].Header = []any{"ID siswa", "Nama siswa", "ID sesi", "Percobaan ke", "Selesai pada (WIB)"}
+		for n := 1; n <= counts[id]; n++ {
+			for _, label := range []string{"Benar", "Salah", "Kosong"} {
+				sheets[i].Header = append(sheets[i].Header, fmt.Sprintf("Kolom %d %s", n, label))
+			}
+		}
+	}
+	for _, a := range rows {
+		table = append(table, []any{a.UserID.String(), a.StudentName, a.TestID.String(), a.TestTitle, a.ProgramCode, a.SessionID.String(), a.AttemptNumber, a.Kecepatan, a.Ketahanan, a.Ketelitian, a.BenarTotal, a.SalahTotal, a.KosongTotal, a.ScoringVersion, a.CompletedAt})
+		line := []any{a.UserID.String(), a.StudentName, a.SessionID.String(), a.AttemptNumber, a.CompletedAt}
+		for n := 1; n <= counts[a.TestID]; n++ {
+			values := []any{nil, nil, nil}
+			for _, k := range kolom[a.SessionID] {
+				if k.Number == n {
+					values = []any{intOf(k.Benar), intOf(k.Salah), intOf(k.Kosong)}
+					break
+				}
+			}
+			line = append(line, values...)
+		}
+		i := byTest[a.TestID]
+		sheets[i].Rows = append(sheets[i].Rows, line)
+	}
+	data, err := buildAttemptWorkbook([]any{"ID siswa", "Nama siswa", "ID tes", "Tes", "Program", "ID sesi", "Percobaan ke", "Kecepatan", "Ketahanan", "Ketelitian", "Benar", "Salah", "Kosong", "Versi skor", "Selesai pada (WIB)"}, table, sheets)
+	return ResultWorkbook{Data: data, FileName: "hasil-kecermatan-" + s.now().In(wib).Format("20060102-1504") + ".xlsx"}, err
+}
+
 // StaffResults lists one row per student and test with at least one completed attempt.
 func (s *KecermatanRuntimeService) StaffResults(ctx context.Context, scope HostScope, principal model.Principal, filter KecResultFilter) ([]KecStudentSummary, int, error) {
 	tenantID, err := questionTenant(scope, principal)
@@ -581,6 +659,23 @@ func (s *KecermatanRuntimeService) StaffResults(ctx context.Context, scope HostS
 	if filter.Limit == 0 {
 		filter.Limit = defaultKecResultLen
 	}
+	if filter.Sort == "" {
+		filter.Sort = "last_completed"
+	}
+	if filter.Dir == "" {
+		filter.Dir = "desc"
+	}
+	metric := false
+	switch filter.Sort {
+	case "last_completed", "attempts":
+	case "nilai_gabungan", "kecepatan", "ketahanan", "ketelitian":
+		metric = true
+	default:
+		fields["sort"] = ReasonKecResultQuery
+	}
+	if filter.Dir != "asc" && filter.Dir != "desc" {
+		fields["dir"] = ReasonKecResultQuery
+	}
 	if filter.Limit < 1 || filter.Limit > maxKecResultLen {
 		fields["limit"] = ReasonKecResultQuery
 	}
@@ -593,9 +688,14 @@ func (s *KecermatanRuntimeService) StaffResults(ctx context.Context, scope HostS
 	if len(fields) > 0 {
 		return nil, 0, &InputError{Fields: fields}
 	}
-	rows, total, err := s.repo.ListStudentResults(ctx, tenantID, repository.KecermatanStudentFilter{
+	repoFilter := repository.KecermatanStudentFilter{
 		TestID: filter.TestID, ProgramID: filter.ProgramID, Search: filter.Search, Limit: filter.Limit, Offset: filter.Offset,
-	})
+		OrderByAttempts: filter.Sort == "attempts", Ascending: filter.Dir == "asc",
+	}
+	if metric {
+		repoFilter.Limit, repoFilter.Offset = 0, 0
+	}
+	rows, total, err := s.repo.ListStudentResults(ctx, tenantID, repoFilter)
 	if err != nil {
 		return nil, 0, kecError(err)
 	}
@@ -611,7 +711,51 @@ func (s *KecermatanRuntimeService) StaffResults(ctx context.Context, scope HostS
 	for i, row := range rows {
 		out[i] = kecSummaryOf(row, attempts[pairs[i]])
 	}
+	if metric {
+		sortKecProgress(out, filter.Sort, filter.Dir)
+		start := min(filter.Offset, len(out))
+		out = out[start : start+min(filter.Limit, len(out)-start)]
+	}
 	return out, total, nil
+}
+
+func sortKecProgress(rows []KecStudentSummary, key, dir string) {
+	value := func(p *KecProgress) float64 {
+		switch key {
+		case "kecepatan":
+			return p.Kecepatan
+		case "ketahanan":
+			return p.Ketahanan
+		case "ketelitian":
+			return p.Ketelitian
+		default:
+			return p.NilaiGabungan
+		}
+	}
+	slices.SortStableFunc(rows, func(a, b KecStudentSummary) int {
+		if a.Progress == nil && b.Progress != nil {
+			return 1
+		}
+		if a.Progress != nil && b.Progress == nil {
+			return -1
+		}
+		if a.Progress != nil && b.Progress != nil {
+			c := cmp.Compare(value(a.Progress), value(b.Progress))
+			if dir == "desc" {
+				c = -c
+			}
+			if c != 0 {
+				return c
+			}
+		}
+		if c := cmp.Compare(a.StudentName, b.StudentName); c != 0 {
+			return c
+		}
+		if c := cmp.Compare(a.StudentID.String(), b.StudentID.String()); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.TestID.String(), b.TestID.String())
+	})
 }
 
 // StaffStudentResults is one student's progress and completed attempts on one test. A student or test outside

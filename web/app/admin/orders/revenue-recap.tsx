@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Pagination } from "@/components/pagination";
+import { usePagination } from "@/lib/use-pagination";
 import { Button } from "@heroui/react";
 import { CircleDollarSign, ReceiptText, Wallet } from "lucide-react";
 import { DataTable, type Column } from "@/components/data-table";
@@ -10,8 +12,6 @@ import { TextInput } from "@/components/ui/form";
 import { api, type RevenueRecap } from "@/lib/api/client";
 import { formatIDR } from "@/lib/format-money";
 import { useReportT } from "@/lib/i18n/dict/report";
-
-const DAYS_PER_PAGE = 31;
 
 type Range = { from: string; to: string };
 type Bucket = RevenueRecap["by_payment_method"][number];
@@ -25,15 +25,17 @@ export function RevenueRecapSection() {
   const [recap, setRecap] = useState<RevenueRecap | null>(null);
   const [days, setDays] = useState<Day[]>([]);
   const [failed, setFailed] = useState("");
-  const [loadingMore, setLoadingMore] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const pagination = usePagination(range, reloadKey);
 
   useEffect(() => {
     let cancelled = false;
     api.reports
-      .revenue({ from: range.from || undefined, to: range.to || undefined, limit: DAYS_PER_PAGE })
+      .revenue({ from: range.from || undefined, to: range.to || undefined, limit: pagination.size, offset: pagination.offset })
       .then((next) => {
         if (cancelled) return;
+        if (!pagination.acceptTotal(next.days_total)) return;
+        setFailed("");
         setRecap(next);
         setDays(next.days);
         setDraft((prev) => (prev.from === "" && prev.to === "" ? { from: next.from, to: next.to } : prev));
@@ -44,30 +46,14 @@ export function RevenueRecapSection() {
     return () => {
       cancelled = true;
     };
-  }, [range, reloadKey, t.rangeInvalid, t.loadFailed]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [range, reloadKey, t.rangeInvalid, t.loadFailed, pagination.page, pagination.size]);
 
   const apply = () => {
     setRecap(null);
     setFailed("");
     setRange(draft);
     setReloadKey((key) => key + 1);
-  };
-
-  const loadMore = async () => {
-    setLoadingMore(true);
-    try {
-      const next = await api.reports.revenue({
-        from: range.from || undefined,
-        to: range.to || undefined,
-        limit: DAYS_PER_PAGE,
-        offset: days.length,
-      });
-      setDays((prev) => [...prev, ...next.days]);
-    } catch {
-      setFailed(t.loadFailed);
-    } finally {
-      setLoadingMore(false);
-    }
   };
 
   const bucketColumns = (labels: Record<string, string>): Column<Bucket>[] => [
@@ -130,13 +116,8 @@ export function RevenueRecapSection() {
                   <DataTable columns={bucketColumns(t.product)} rows={recap.by_product_type} rowKey={(b) => b.key} />
                 </div>
               </div>
-              <DataTable columns={dayColumns} rows={days} rowKey={(d) => d.date} />
-              {days.length < recap.days_total && (
-                <div className="flex justify-center">
-                  <Button variant="secondary" size="sm" onPress={loadMore} isDisabled={loadingMore}>
-                    {loadingMore ? t.loadingMore : t.loadMoreDays}
-                  </Button>
-                </div>
+              {pagination.loading ? <p role="status" className="py-6 text-center text-caption text-muted">{t.loading}</p> : (
+                <DataTable columns={dayColumns} rows={days} rowKey={(d) => d.date} footer={<Pagination {...pagination} total={recap.days_total} />} />
               )}
             </>
           )}

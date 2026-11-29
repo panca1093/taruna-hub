@@ -5321,6 +5321,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/results/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export every completed tryout attempt as XLSX (Admin and Operator)
+         * @description Synchronous, no-store workbook with Attempts and one sheet per tryout; no averages or ranks.
+         *     Same filters as the list, across all pages, ordered by student name, student ID, test title,
+         *     test ID and stored attempt number ascending. Foreign tenant IDs match no rows.
+         *     Numeric scores and real Excel datetimes in fixed WIB (+07:00); names are literal strings.
+         *     No partial or empty workbook: 404 export_empty for no attempts; 422 export_too_many_rows
+         *     for more than 50000 attempts. Filename hasil-tryout-YYYYMMDD-HHMM.xlsx uses WIB.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    tryout_id?: string;
+                    program_id?: string;
+                    /** @description Case-insensitive student name substring; percent and underscore are literal. */
+                    q?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Completed attempts workbook */
+                200: {
+                    headers: {
+                        "Content-Disposition"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description export_empty — Tidak ada percobaan selesai untuk diekspor. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description validation_failed for invalid filters, or export_too_many_rows — Ekspor maksimal 50000 percobaan. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/results/students/{student_id}/tryouts/{tryout_id}": {
         parameters: {
             query?: never;
@@ -6721,7 +6791,10 @@ export interface paths {
          * Kecermatan results of the tenant, one row per student and test
          * @description Admin and Operator. A student who attempted a test more than once is one row: the attempts are the detail
          *     behind it (`GET /api/v1/admin/kecermatan-results/students/{student_id}/tests/{test_id}`). Only students with
-         *     at least one completed attempt appear. Most recently active first (`last_completed_at`), then by name.
+         *     at least one completed attempt appear. Default ordering is last_completed desc. Sorting applies to the
+         *     entire filtered dataset before pagination. attempts counts completed attempts, not attempt numbers.
+         *     Metric keys use the displayed progress (rounded mean of up to five most recent completed attempts).
+         *     For every key and direction, ties use student name asc, student ID asc, test ID asc; nil progress is last.
          *     `test_id` and `program_id` narrow the rows; `q` is a case-insensitive substring of the student's name, with
          *     `%` and `_` literal. The composite scores are the student's progress on that test, computed exactly as the
          *     student sees them. No student-facing review is exposed here.
@@ -6729,6 +6802,8 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
+                    sort?: "last_completed" | "attempts" | "nilai_gabungan" | "kecepatan" | "ketahanan" | "ketelitian";
+                    dir?: "asc" | "desc";
                     test_id?: string;
                     program_id?: string;
                     q?: string;
@@ -6753,6 +6828,77 @@ export interface paths {
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 422: components["responses"]["ValidationFailed"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/kecermatan-results/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export every completed kecermatan attempt as XLSX (Admin and Operator)
+         * @description Synchronous, no-store workbook with Attempts and one sheet per test with per-kolom counts.
+         *     Same filters as the list, across all pages; foreign tenant IDs match no rows. Ordered by
+         *     student name, student ID, test title, test ID and stored attempt number ascending.
+         *     No averages, progress, ranks or combined scores. Numeric cells and real Excel datetimes
+         *     in fixed WIB (+07:00); names are literal strings. Filename hasil-kecermatan-YYYYMMDD-HHMM.xlsx
+         *     uses WIB. No empty or partial workbook: 404 export_empty for zero attempts;
+         *     422 export_too_many_rows for more than 50000 attempts.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    test_id?: string;
+                    program_id?: string;
+                    /** @description Case-insensitive student name substring; percent and underscore are literal. */
+                    q?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Completed attempts workbook */
+                200: {
+                    headers: {
+                        "Content-Disposition"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description export_empty — Tidak ada percobaan selesai untuk diekspor. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description validation_failed for invalid filters, or export_too_many_rows — Ekspor maksimal 50000 percobaan. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
             };
         };
         put?: never;
@@ -8206,7 +8352,7 @@ export interface components {
                  * @description Stable machine-readable identifier. Switch on this, never on `message`.
                  * @enum {string}
                  */
-                code: "bad_request" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "validation_failed" | "payload_too_large" | "too_many_requests" | "internal_error" | "service_unavailable" | "no_attempts_left" | "insufficient_balance" | "price_changed" | "order_pending" | "gateway_error" | "gateway_managed" | "tryout_not_open" | "tryout_closed" | "session_completed" | "subtest_not_running" | "deadline_passed" | "stale_answer" | "subtest_order" | "result_not_ready" | "explanations_not_released" | "package_in_use" | "package_too_small" | "kecermatan_no_credit" | "kecermatan_session_completed" | "kecermatan_kolom_not_running" | "kecermatan_answer_locked" | "kecermatan_result_not_ready" | "website_not_published" | "website_revision_conflict" | "website_content_invalid" | "last_admin";
+                code: "bad_request" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "validation_failed" | "payload_too_large" | "too_many_requests" | "internal_error" | "service_unavailable" | "no_attempts_left" | "insufficient_balance" | "price_changed" | "order_pending" | "gateway_error" | "gateway_managed" | "tryout_not_open" | "tryout_closed" | "session_completed" | "subtest_not_running" | "deadline_passed" | "stale_answer" | "subtest_order" | "result_not_ready" | "explanations_not_released" | "export_empty" | "export_too_many_rows" | "package_in_use" | "package_too_small" | "kecermatan_no_credit" | "kecermatan_session_completed" | "kecermatan_kolom_not_running" | "kecermatan_answer_locked" | "kecermatan_result_not_ready" | "website_not_published" | "website_revision_conflict" | "website_content_invalid" | "last_admin";
                 /** @description Human-readable, Indonesian, safe to show to end users. */
                 message: string;
                 /** @description Present on validation_failed — maps field name to reason. */

@@ -21,8 +21,7 @@ const id = {
   loadErrorTitle: "Daftar akun gagal dimuat",
   loadErrorDescription: "Periksa koneksi lalu coba lagi.",
   retry: "Coba lagi",
-  loadMore: "Muat lebih banyak",
-  loadingMore: "Memuat…",
+
   emptyTitle: "Belum ada akun",
   emptyDescription: "Akun yang dibuat akan muncul di sini.",
   noMatchTitle: "Akun tidak ditemukan",
@@ -90,8 +89,7 @@ const en: typeof id = {
   loadErrorTitle: "Couldn't load the accounts",
   loadErrorDescription: "Check your connection and try again.",
   retry: "Try again",
-  loadMore: "Load more",
-  loadingMore: "Loading…",
+
   emptyTitle: "No accounts yet",
   emptyDescription: "Accounts you create will appear here.",
   noMatchTitle: "No account found",

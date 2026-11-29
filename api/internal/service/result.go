@@ -4,17 +4,237 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
+	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/xuri/excelize/v2"
 
 	"github.com/tarunaeduka/bimbel-tryout/api/internal/model"
 	"github.com/tarunaeduka/bimbel-tryout/api/internal/repository"
 )
 
 var ErrExplanationsNotReleased = errors.New("explanations are not released yet")
+
+const ResultExportMaxRows = 50000
+
+var (
+	ErrExportEmpty       = errors.New("no completed attempts to export")
+	ErrExportTooManyRows = errors.New("too many attempts to export")
+)
+
+type ResultWorkbook struct {
+	Data     []byte
+	FileName string
+}
+
+type attemptSheet struct {
+	Title  string
+	Header []any
+	Rows   [][]any
+}
+
+func checkedExportRows(n, cap int) error {
+	if n == 0 {
+		return ErrExportEmpty
+	}
+	if n > cap {
+		return ErrExportTooManyRows
+	}
+	return nil
+}
+
+func exportSheetName(title string, used map[string]bool) string {
+	base := strings.Map(func(r rune) rune {
+		if strings.ContainsRune("[]:*?/\\", r) || r < 32 {
+			return '_'
+		}
+		return r
+	}, title)
+	base = strings.Trim(base, " '")
+	if base == "" {
+		base = "Tes"
+	}
+	for n := 1; ; n++ {
+		suffix := ""
+		if n > 1 {
+			suffix = fmt.Sprintf(" (%d)", n)
+		}
+		runes := []rune(base)
+		name := strings.TrimRight(string(runes[:min(len(runes), 31-len(suffix))]), " '") + suffix
+		if !used[strings.ToLower(name)] {
+			used[strings.ToLower(name)] = true
+			return name
+		}
+	}
+}
+
+func buildAttemptWorkbook(header []any, rows [][]any, sheets []attemptSheet) ([]byte, error) {
+	f := excelize.NewFile()
+	defer func() { _ = f.Close() }()
+	if err := f.SetSheetName("Sheet1", "Attempts"); err != nil {
+		return nil, err
+	}
+	format := "yyyy-mm-dd hh:mm:ss"
+	style, err := f.NewStyle(&excelize.Style{CustomNumFmt: &format})
+	if err != nil {
+		return nil, err
+	}
+	used := map[string]bool{"attempts": true, "history": true}
+	all := append([]attemptSheet{{Title: "Attempts", Header: header, Rows: rows}}, sheets...)
+	for i, sheet := range all {
+		name := "Attempts"
+		if i > 0 {
+			name = exportSheetName(sheet.Title, used)
+			if _, err := f.NewSheet(name); err != nil {
+				return nil, err
+			}
+		}
+		stream, err := f.NewStreamWriter(name)
+		if err != nil {
+			return nil, err
+		}
+		if err := stream.SetRow("A1", sheet.Header); err != nil {
+			return nil, err
+		}
+		for j, row := range sheet.Rows {
+			cells := append([]any(nil), row...)
+			for k, v := range cells {
+				if at, ok := v.(time.Time); ok {
+					local := at.In(wib)
+					// Excel serials have no timezone; preserve the WIB wall clock rather than the UTC instant.
+					wall := time.Date(local.Year(), local.Month(), local.Day(), local.Hour(), local.Minute(), local.Second(), local.Nanosecond(), time.UTC)
+					cells[k] = excelize.Cell{StyleID: style, Value: wall}
+				}
+			}
+			cell, err := excelize.CoordinatesToCellName(1, j+2)
+			if err != nil {
+				return nil, err
+			}
+			if err := stream.SetRow(cell, cells); err != nil {
+				return nil, err
+			}
+		}
+		if err := stream.Flush(); err != nil {
+			return nil, err
+		}
+	}
+	buf, err := f.WriteToBuffer()
+	if err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+func (s *ResultService) Export(ctx context.Context, scope HostScope, principal model.Principal, f StaffResultFilter) (ResultWorkbook, error) {
+	return s.export(ctx, scope, principal, f, ResultExportMaxRows)
+}
+
+func (s *ResultService) export(ctx context.Context, scope HostScope, principal model.Principal, f StaffResultFilter, cap int) (ResultWorkbook, error) {
+	tenantID, err := staffTenant(scope, principal)
+	if err != nil {
+		return ResultWorkbook{}, err
+	}
+	if utf8.RuneCountInString(f.Search) > 100 {
+		return ResultWorkbook{}, &InputError{Fields: map[string]string{"q": ReasonResultQuery}}
+	}
+	rows, err := s.repo.ExportAttempts(ctx, s.db, tenantID, repository.StaffResultFilter{TryoutID: f.TryoutID, ProgramID: f.ProgramID, Search: f.Search, Limit: cap + 1})
+	if err != nil {
+		return ResultWorkbook{}, runtimeError(err)
+	}
+	if err := checkedExportRows(len(rows), cap); err != nil {
+		return ResultWorkbook{}, err
+	}
+	parts := map[uuid.UUID][]model.PartResult{}
+	under := map[uuid.UUID]bool{}
+	for start := 0; start < len(rows); start += 1000 {
+		var ids, irt []uuid.UUID
+		for _, a := range rows[start:min(start+1000, len(rows))] {
+			ids = append(ids, a.SessionID)
+			if a.ScoringMode == "irt" {
+				irt = append(irt, a.SessionID)
+			}
+		}
+		got, err := s.repo.SessionParts(ctx, s.db, tenantID, ids)
+		if err != nil {
+			return ResultWorkbook{}, runtimeError(err)
+		}
+		for id, p := range got {
+			parts[id] = p
+		}
+		if len(irt) > 0 {
+			flags, err := s.repo.IRTUnderThreshold(ctx, s.db, tenantID, irt, s.irtMin)
+			if err != nil {
+				return ResultWorkbook{}, runtimeError(err)
+			}
+			for id, flag := range flags {
+				under[id] = flag
+			}
+		}
+	}
+	var table [][]any
+	var sheets []attemptSheet
+	byTest := map[uuid.UUID]int{}
+	columns := map[uuid.UUID][]model.PartResult{}
+	for _, a := range rows {
+		if _, ok := byTest[a.TryoutID]; !ok {
+			byTest[a.TryoutID] = len(sheets)
+			sheets = append(sheets, attemptSheet{Title: a.TryoutTitle})
+		}
+		for _, p := range parts[a.SessionID] {
+			found := false
+			for _, old := range columns[a.TryoutID] {
+				if old.SubtestID == p.SubtestID {
+					found = true
+					break
+				}
+			}
+			if !found {
+				columns[a.TryoutID] = append(columns[a.TryoutID], p)
+			}
+		}
+	}
+	for id, cols := range columns {
+		sort.SliceStable(cols, func(i, j int) bool {
+			if cols[i].Position != cols[j].Position {
+				return cols[i].Position < cols[j].Position
+			}
+			return cols[i].SubtestID.String() < cols[j].SubtestID.String()
+		})
+		columns[id] = cols
+	}
+	for id, i := range byTest {
+		sheets[i].Header = []any{"ID siswa", "Nama siswa", "ID sesi", "Percobaan ke", "Selesai pada (WIB)", "Skor total"}
+		for _, p := range columns[id] {
+			sheets[i].Header = append(sheets[i].Header, p.Name)
+		}
+	}
+	for _, a := range rows {
+		warning := "Tidak"
+		if under[a.SessionID] {
+			warning = "Ya"
+		}
+		table = append(table, []any{a.StudentID.String(), a.StudentName, a.TryoutID.String(), a.TryoutTitle, a.ProgramCode, a.SessionID.String(), a.AttemptNumber, a.Score, a.ScoringMode, a.ScoringVersion, a.Correct, a.Answered, a.Total, warning, a.CompletedAt})
+		line := []any{a.StudentID.String(), a.StudentName, a.SessionID.String(), a.AttemptNumber, a.CompletedAt, a.Score}
+		for _, col := range columns[a.TryoutID] {
+			var value any
+			for _, p := range parts[a.SessionID] {
+				if p.SubtestID == col.SubtestID {
+					value = percent(p.EarnedPoints, p.MaxPoints)
+					break
+				}
+			}
+			line = append(line, value)
+		}
+		i := byTest[a.TryoutID]
+		sheets[i].Rows = append(sheets[i].Rows, line)
+	}
+	data, err := buildAttemptWorkbook([]any{"ID siswa", "Nama siswa", "ID tryout", "Tryout", "Program", "ID sesi", "Percobaan ke", "Skor total", "Mode skor", "Versi skor", "Benar", "Dijawab", "Jumlah soal", "Peringatan IRT", "Selesai pada (WIB)"}, table, sheets)
+	return ResultWorkbook{Data: data, FileName: "hasil-tryout-" + s.now().In(wib).Format("20060102-1504") + ".xlsx"}, err
+}
 
 const (
 	ReasonResultQuery = "result_query"

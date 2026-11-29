@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { Pagination } from "@/components/pagination";
+import { usePagination } from "@/lib/use-pagination";
+import { ResultFilters, ResultExcelExport, useResultOptions } from "@/components/admin/result-controls";
 import { useRouter } from "next/navigation";
 import { Button, toast } from "@heroui/react";
 import { BarChart3, CloudOff, Download, Trophy, TriangleAlert } from "lucide-react";
@@ -12,11 +15,10 @@ import { GradientAvatar } from "@/components/gradient-avatar";
 import { Icon } from "@/components/icon";
 import { StatusChip } from "@/components/status-badge";
 import { TryoutResultCaptureSheet } from "@/components/tryout-result-capture-sheet";
-import { FilterMenu, SearchField, type FilterField, type FilterValue } from "@/components/filter-menu";
-import { api, errorText, type Leaderboard, type Program, type StaffResultStudentRow, type TryoutSummary } from "@/lib/api/client";
+import { SearchField } from "@/components/filter-menu";
+import { api, type Leaderboard, type StaffResultStudentRow } from "@/lib/api/client";
 import { useResultsT } from "@/lib/i18n/dict/results";
 
-const PAGE_SIZE = 50;
 const BOARD_SIZE = 20;
 const MAX_SELECTED = 30;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -30,11 +32,12 @@ const formatDateTime = (iso: string) =>
 
 export default function ResultsPage() {
   const t = useResultsT();
-  const [tryouts, setTryouts] = useState<TryoutSummary[]>([]);
+  const options = useResultOptions("tryout");
   const [tryoutFilter, setTryoutFilter] = useState("all");
-  const [programs, setPrograms] = useState<Program[]>([]);
+
   const [programFilter, setProgramFilter] = useState("all");
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [selectedRows, setSelectedRows] = useState<Record<string, StaffResultStudentRow>>({});
   const bulk = useBulkSheetPdf();
   const router = useRouter();
   const [searchInput, setSearchInput] = useState("");
@@ -43,26 +46,14 @@ export default function ResultsPage() {
   const [total, setTotal] = useState(0);
   const [board, setBoard] = useState<Leaderboard | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
-  const generationRef = useRef(0);
-  const loadingMoreRef = useRef(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    Promise.all([api.tryouts.list({ limit: 100 }), api.programs.list()])
-      .then(([page, programList]) => {
-        if (cancelled) return;
-        setTryouts(page.tryouts);
-        setPrograms(programList.programs);
-      })
-      .catch(() => {
-        // The filter is a convenience; the list below still loads and reports its own failure.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const [reloadKey, setReloadKey] = useState(0);
+  const pagination = usePagination([tryoutFilter, programFilter, search], reloadKey);
+  const filters = {
+    tryout_id: tryoutFilter === "all" ? undefined : tryoutFilter,
+    program_id: programFilter === "all" ? undefined : programFilter,
+    q: search || undefined,
+  };
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -70,6 +61,7 @@ export default function ResultsPage() {
       if (next === search) return;
       setRows(null);
       setSelected(new Set());
+      setSelectedRows({});
       setLoadFailed(false);
       setSearch(next);
     }, SEARCH_DEBOUNCE_MS);
@@ -78,14 +70,14 @@ export default function ResultsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    generationRef.current += 1;
+
     const tryoutId = tryoutFilter === "all" ? undefined : tryoutFilter;
     api.results
-      .list({ tryout_id: tryoutId, program_id: programFilter === "all" ? undefined : programFilter, q: search || undefined, limit: PAGE_SIZE })
+      .list({ ...filters, limit: pagination.size, offset: pagination.offset })
       .then((page) => {
         if (cancelled) return;
-        loadingMoreRef.current = false;
-        setLoadingMore(false);
+        if (!pagination.acceptTotal(page.total)) return;
+        setLoadFailed(false);
         setRows(page.results);
         setTotal(page.total);
       })
@@ -103,7 +95,8 @@ export default function ResultsPage() {
     return () => {
       cancelled = true;
     };
-  }, [tryoutFilter, programFilter, search, reloadKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tryoutFilter, programFilter, search, reloadKey, pagination.page, pagination.size]);
 
   const retry = () => {
     setRows(null);
@@ -112,24 +105,32 @@ export default function ResultsPage() {
   };
 
   const changeTryout = (next: string) => {
+    if (next === tryoutFilter) return;
     setRows(null);
     setSelected(new Set());
+    setSelectedRows({});
     setBoard(null);
     setLoadFailed(false);
     setTryoutFilter(next);
   };
 
   const changeProgram = (next: string) => {
+    if (next === programFilter) return;
     setRows(null);
     setSelected(new Set());
+    setSelectedRows({});
     setLoadFailed(false);
     setProgramFilter(next);
+    if (tryoutFilter !== "all" && next !== "all" && !options.tests.some((test) => test.id === tryoutFilter && test.program_id === next)) {
+      setTryoutFilter("all");
+      setBoard(null);
+    }
   };
 
   const working = bulk.status === "working";
 
   const downloadPdf = async () => {
-    const chosen = (rows ?? []).filter((r) => selected.has(rowKey(r)));
+    const chosen = Object.values(selectedRows).filter((r) => selected.has(rowKey(r)));
     if (chosen.length === 0) return;
     const saved = await bulk.run(
       chosen,
@@ -143,45 +144,13 @@ export default function ResultsPage() {
     if (saved) toast.success(t.bulkDone(chosen.length));
   };
 
-  const loadMore = async () => {
-    if (loadingMoreRef.current) return;
-    const generation = generationRef.current;
-    loadingMoreRef.current = true;
-    setLoadingMore(true);
-    try {
-      const page = await api.results.list({
-        tryout_id: tryoutFilter === "all" ? undefined : tryoutFilter,
-        program_id: programFilter === "all" ? undefined : programFilter,
-        q: search || undefined,
-        limit: PAGE_SIZE,
-        offset: rows?.length ?? 0,
-      });
-      if (generationRef.current !== generation) return;
-      setRows((prev) => {
-        const seen = new Set((prev ?? []).map(rowKey));
-        return [...(prev ?? []), ...page.results.filter((row) => !seen.has(rowKey(row)))];
-      });
-      setTotal(page.total);
-    } catch (err) {
-      if (generationRef.current !== generation) return;
-      toast.danger(t.loadErrorTitle, { description: errorText(err, t.loadErrorDescription) });
-    } finally {
-      if (generationRef.current === generation) {
-        loadingMoreRef.current = false;
-        setLoadingMore(false);
-      }
-    }
-  };
-
-  const filterFields: FilterField[] = [
-    { key: "tryout", label: t.fieldTryout, allLabel: t.allTryouts, options: tryouts.map((tr) => ({ id: tr.id, label: tr.title })) },
-    { key: "program", label: t.fieldProgram, allLabel: t.allPrograms, options: programs.map((p) => ({ id: p.id, label: p.name })) },
-  ];
-  const filterValue = { tryout: tryoutFilter === "all" ? "" : tryoutFilter, program: programFilter === "all" ? "" : programFilter };
   const filtering = search !== "" || tryoutFilter !== "all" || programFilter !== "all";
-  const applyFilter = (next: FilterValue) => {
-    if ((next.tryout ?? "") !== filterValue.tryout) changeTryout(next.tryout || "all");
-    if ((next.program ?? "") !== filterValue.program) changeProgram(next.program || "all");
+  const selectRows = (keys: Set<string>) => {
+    setSelected(keys);
+    setSelectedRows((prev) => Object.fromEntries([
+      ...Object.entries(prev).filter(([key]) => keys.has(key)),
+      ...(rows ?? []).filter((row) => keys.has(rowKey(row))).map((row) => [rowKey(row), row] as const),
+    ]));
   };
 
   const columns: Column<StaffResultStudentRow>[] = [
@@ -234,10 +203,11 @@ export default function ResultsPage() {
         </Button>
       }
     >
-      <div className="mb-4 flex items-center gap-2">
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <ResultFilters options={options} program={programFilter} test={tryoutFilter} onProgramChange={changeProgram} onTestChange={changeTryout} />
         <SearchField value={searchInput} onChange={(value) => setSearchInput(value.slice(0, 100))} placeholder={t.searchPlaceholder} />
-        <FilterMenu fields={filterFields} value={filterValue} onChange={applyFilter} align="start" />
       </div>
+      <ResultExcelExport total={total} disabled={pagination.loading || loadFailed || rows === null} download={() => api.results.export(filters)} />
 
       {board && board.entries.length > 0 && (
         <div className="mb-6">
@@ -273,7 +243,7 @@ export default function ResultsPage() {
             </Button>
           }
         />
-      ) : rows === null ? (
+      ) : rows === null || pagination.loading ? (
         <p className="py-14 text-center text-caption text-muted">{t.loading}</p>
       ) : rows.length === 0 ? (
         <EmptyState icon={BarChart3} title={filtering ? t.noMatchTitle : t.emptyTitle} description={filtering ? t.noMatchDescription : t.emptyDescription} />
@@ -296,19 +266,13 @@ export default function ResultsPage() {
             rowKey={rowKey}
             onRowClick={(r) => router.push(`/admin/results/${r.tryout_id}/${r.student_id}`)}
             selectedKeys={selected}
-            onSelectionChange={setSelected}
+            onSelectionChange={selectRows}
             maxSelected={MAX_SELECTED}
             isSelectionDisabled={working}
             selectAllLabel={t.selectAll}
             selectRowLabel={(r) => t.selectRow(r.student_name)}
+            footer={<Pagination {...pagination} total={total} />}
           />
-          {rows.length < total && (
-            <div className="mt-4 flex justify-center">
-              <Button variant="secondary" size="sm" onPress={loadMore} isDisabled={loadingMore}>
-                {loadingMore ? t.loadingMore : t.loadMore}
-              </Button>
-            </div>
-          )}
         </>
       )}
       {bulk.stage}

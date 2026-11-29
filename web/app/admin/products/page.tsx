@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { Pagination } from "@/components/pagination";
+import { usePagination } from "@/lib/use-pagination";
 import { Button, Chip, Switch, toast } from "@heroui/react";
 import { CloudOff, Package, Pencil, Plus, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
@@ -20,7 +22,6 @@ import { formatIDR } from "@/lib/format-money";
 import { useProductsT } from "@/lib/i18n/dict/products";
 import { cn } from "@/lib/cn";
 
-const PAGE_SIZE = 50;
 const dateInput = (iso: string | null) => (iso ? iso.slice(0, 10) : "");
 
 interface ProductForm {
@@ -62,9 +63,9 @@ export default function ProductsPage() {
   const [rows, setRows] = useState<Product[] | null>(null);
   const [total, setTotal] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
+
   const [reloadKey, setReloadKey] = useState(0);
-  const gen = useRef(0);
+
   const [searchInput, setSearchInput] = useState("");
   const search = useDebounced(searchInput.trim(), () => {
     setRows(null);
@@ -72,6 +73,7 @@ export default function ProductsPage() {
   });
   const [filter, setFilter] = useState<FilterValue>({});
   const filtered = search.trim() !== "" || !!filter.program_id || !!filter.type || !!filter.status;
+  const pagination = usePagination([filter, search], reloadKey);
   const filters: ProductFilters = {
     ...(filter.program_id ? { program_id: filter.program_id } : {}),
     ...(filter.type ? { type: filter.type as ProductFilters["type"] } : {}),
@@ -109,11 +111,13 @@ export default function ProductsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    gen.current++;
+
     api.products
-      .list({ ...filters, limit: PAGE_SIZE })
+      .list({ ...filters, limit: pagination.size, offset: pagination.offset })
       .then((page) => {
         if (cancelled) return;
+        if (!pagination.acceptTotal(page.total)) return;
+        setLoadFailed(false);
         setRows(page.products);
         setTotal(page.total);
       })
@@ -124,7 +128,7 @@ export default function ProductsPage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, filter, reloadKey]);
+  }, [search, filter, reloadKey, pagination.page, pagination.size]);
 
   const refilter = (apply: () => void) => {
     setRows(null);
@@ -165,21 +169,6 @@ export default function ProductsPage() {
     setRows(null);
     setLoadFailed(false);
     setReloadKey((key) => key + 1);
-  };
-
-  const loadMore = async () => {
-    setLoadingMore(true);
-    const id = gen.current;
-    try {
-      const page = await api.products.list({ ...filters, limit: PAGE_SIZE, offset: rows?.length ?? 0 });
-      if (id !== gen.current) return;
-      setRows((prev) => [...(prev ?? []), ...page.products]);
-      setTotal(page.total);
-    } catch (err) {
-      if (id === gen.current) toast.danger(t.loadErrorTitle, { description: errorText(err, t.loadErrorDescription) });
-    } finally {
-      setLoadingMore(false);
-    }
   };
 
   const programOf = (id: string) => programs?.find((program) => program.id === id);
@@ -253,12 +242,11 @@ export default function ProductsPage() {
         setRows((prev) => prev?.map((row) => (row.id === updated.id ? updated : row)) ?? []);
         toast.success(t.toastUpdated);
       } else {
-        const created = await api.products.create(bodyOf(form));
-        setRows((prev) => [created, ...(prev ?? [])]);
-        setTotal((count) => count + 1);
+        await api.products.create(bodyOf(form));
         toast.success(t.toastCreated);
       }
       setModalOpen(false);
+      setReloadKey((key) => key + 1);
     } catch (err) {
       if (err instanceof ApiError && err.fields) {
         const inline: Record<string, string> = {};
@@ -292,6 +280,7 @@ export default function ProductsPage() {
       });
       setRows((prev) => prev?.map((row) => (row.id === updated.id ? updated : row)) ?? []);
       toast.success(updated.is_active ? t.katalogOn : t.katalogOff);
+      setReloadKey((key) => key + 1);
     } catch (err) {
       toast.danger(t.toastToggleFailedTitle, { description: errorText(err, t.loadErrorDescription) });
     }
@@ -306,6 +295,7 @@ export default function ProductsPage() {
       setTotal((count) => Math.max(0, count - 1));
       toast.success(t.toastDeleted);
       setDeleteTarget(null);
+      setReloadKey((key) => key + 1);
     } catch (err) {
       toast.danger(t.toastDeleteFailedTitle, { description: errorText(err, t.loadErrorDescription) });
     } finally {
@@ -428,7 +418,7 @@ export default function ProductsPage() {
               </Button>
             }
           />
-        ) : rows === null ? (
+        ) : rows === null || pagination.loading ? (
           <LoadingNote>{t.loading}</LoadingNote>
         ) : rows.length === 0 ? (
           <EmptyState icon={Package} title={filtered ? t.noMatchTitle : t.emptyTitle} description={filtered ? t.noMatchDescription : t.emptyDescription} />
@@ -438,16 +428,7 @@ export default function ProductsPage() {
             rows={rows}
             rowKey={(row) => row.id}
             onRowClick={openEdit}
-            footer={
-              <>
-                <span>{t.shownOf(rows.length, total)}</span>
-                {rows.length < total && (
-                  <Button variant="secondary" size="sm" onPress={loadMore} isDisabled={loadingMore}>
-                    {loadingMore ? t.loadingMore : t.loadMore}
-                  </Button>
-                )}
-              </>
-            }
+            footer={<Pagination {...pagination} total={total} />}
           />
         )}
 

@@ -14,12 +14,11 @@ const id = {
   noMatchTitle: "Tidak ada tryout yang cocok",
   noMatchDescription: "Coba kata kunci atau filter lain.",
   loading: "Memuat tryout...",
-  footerCount: (shown: number, total: number) => `Menampilkan ${shown} dari ${total} tryout`,
+
   loadErrorTitle: "Tryout gagal dimuat",
   loadErrorDescription: "Periksa koneksi Anda lalu coba lagi.",
   retry: "Coba Lagi",
-  loadMore: "Muat Lebih Banyak",
-  loadingMore: "Memuat...",
+
   columns: {
     title: "Tryout",
     program: "Program",
@@ -59,12 +58,11 @@ const en: typeof id = {
   noMatchTitle: "No matching tryouts",
   noMatchDescription: "Try another keyword or filter.",
   loading: "Loading tryouts...",
-  footerCount: (shown: number, total: number) => `Showing ${shown} of ${total} tryouts`,
+
   loadErrorTitle: "Tryouts failed to load",
   loadErrorDescription: "Check your connection and try again.",
   retry: "Try Again",
-  loadMore: "Load More",
-  loadingMore: "Loading...",
+
   columns: {
     title: "Tryout",
     program: "Program",

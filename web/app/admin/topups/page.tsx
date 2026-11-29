@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { Pagination } from "@/components/pagination";
+import { usePagination } from "@/lib/use-pagination";
 import { Button, toast } from "@heroui/react";
 import { Banknote, CheckCircle2, ChevronRight, CloudOff, XCircle } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
@@ -17,8 +19,6 @@ import { useDebounced } from "@/lib/use-debounced";
 import { formatIDR } from "@/lib/format-money";
 import { useTopupsT } from "@/lib/i18n/dict/topups";
 
-const PAGE_SIZE = 50;
-
 export default function TopupsPage() {
   const t = useTopupsT();
   const [rows, setRows] = useState<Topup[] | null>(null);
@@ -26,9 +26,9 @@ export default function TopupsPage() {
   const [filter, setFilter] = useState<FilterValue>({});
   const [searchInput, setSearchInput] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
+
   const [reloadKey, setReloadKey] = useState(0);
-  const gen = useRef(0);
+
   const search = useDebounced(searchInput.trim(), () => {
     setRows(null);
     setLoadFailed(false);
@@ -44,14 +44,17 @@ export default function TopupsPage() {
     q: search.trim() || undefined,
   };
   const filtered = Object.values(query).some(Boolean);
+  const pagination = usePagination(query, reloadKey);
 
   useEffect(() => {
     let cancelled = false;
-    gen.current++;
+
     api.adminTopups
-      .list({ ...query, limit: PAGE_SIZE })
+      .list({ ...query, limit: pagination.size, offset: pagination.offset })
       .then((page) => {
         if (cancelled) return;
+        if (!pagination.acceptTotal(page.total)) return;
+        setLoadFailed(false);
         setRows(page.topups);
         setTotal(page.total);
       })
@@ -62,7 +65,7 @@ export default function TopupsPage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter, search, reloadKey]);
+  }, [filter, search, reloadKey, pagination.page, pagination.size]);
 
   const retry = () => {
     setRows(null);
@@ -76,28 +79,6 @@ export default function TopupsPage() {
     apply();
   };
 
-  const loadMore = async () => {
-    setLoadingMore(true);
-    const id = gen.current;
-    try {
-      const page = await api.adminTopups.list({
-        ...query,
-        limit: PAGE_SIZE,
-        offset: rows?.length ?? 0,
-      });
-      if (id !== gen.current) return;
-      setRows((prev) => {
-        const seen = new Set((prev ?? []).map((topup) => topup.id));
-        return [...(prev ?? []), ...page.topups.filter((topup) => !seen.has(topup.id))];
-      });
-      setTotal(page.total);
-    } catch (err) {
-      if (id === gen.current) toast.danger(t.actionFailed, { description: errorText(err, t.loadErrorDescription) });
-    } finally {
-      setLoadingMore(false);
-    }
-  };
-
   const closeDetail = () => {
     setDetail(null);
     setRejecting(false);
@@ -106,6 +87,7 @@ export default function TopupsPage() {
   };
 
   const settle = (updated: Topup) => {
+    setReloadKey((key) => key + 1);
     setRows((prev) =>
       (prev ?? []).flatMap((x) => (x.id !== updated.id ? [x] : !filter.status || filter.status === updated.status ? [updated] : [])),
     );
@@ -196,7 +178,7 @@ export default function TopupsPage() {
             </Button>
           }
         />
-      ) : rows === null ? (
+      ) : rows === null || pagination.loading ? (
         <LoadingNote>{t.loading}</LoadingNote>
       ) : rows.length === 0 ? (
         <EmptyState icon={Banknote} title={filtered ? t.emptyFilteredTitle : t.emptyTitle} />
@@ -206,16 +188,7 @@ export default function TopupsPage() {
           rows={rows}
           rowKey={(x) => x.id}
           onRowClick={setDetail}
-          footer={
-            <>
-              <span>{t.shownOf(rows.length, total)}</span>
-              {rows.length < total && (
-                <Button variant="secondary" size="sm" onPress={loadMore} isDisabled={loadingMore}>
-                  {loadingMore ? t.loadingMore : t.loadMore}
-                </Button>
-              )}
-            </>
-          }
+          footer={<Pagination {...pagination} total={total} />}
         />
       )}
 

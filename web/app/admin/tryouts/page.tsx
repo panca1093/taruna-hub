@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { Pagination } from "@/components/pagination";
+import { usePagination } from "@/lib/use-pagination";
 import { useRouter } from "next/navigation";
 import { Button, toast } from "@heroui/react";
 import { ClipboardList, CloudOff, Lock, Pencil, Plus, Trash2 } from "lucide-react";
@@ -17,8 +19,6 @@ import { useDebounced } from "@/lib/use-debounced";
 import { useAdminTryoutsListT } from "@/lib/i18n/dict/admin-tryouts-list";
 import { useStatusBadgeT } from "@/lib/i18n/dict/status-badge";
 
-const PAGE_SIZE = 50;
-
 export default function TryoutsListPage() {
   const router = useRouter();
   const t = useAdminTryoutsListT();
@@ -28,9 +28,9 @@ export default function TryoutsListPage() {
   const [rows, setRows] = useState<TryoutSummary[] | null>(null);
   const [total, setTotal] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
+
   const [reloadKey, setReloadKey] = useState(0);
-  const gen = useRef(0);
+
   const [deleteTarget, setDeleteTarget] = useState<TryoutSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [searchInput, setSearchInput] = useState("");
@@ -46,6 +46,7 @@ export default function TryoutsListPage() {
     ...(filter.status ? { status: filter.status as "draft" | "published" } : {}),
   };
   const filtered = Object.keys(filters).length > 0;
+  const pagination = usePagination(filters, reloadKey);
 
   useEffect(() => {
     let cancelled = false;
@@ -64,11 +65,13 @@ export default function TryoutsListPage() {
 
   useEffect(() => {
     let cancelled = false;
-    gen.current++;
+
     api.tryouts
-      .list({ ...filters, limit: PAGE_SIZE })
+      .list({ ...filters, limit: pagination.size, offset: pagination.offset })
       .then((page) => {
         if (cancelled) return;
+        if (!pagination.acceptTotal(page.total)) return;
+        setLoadFailed(false);
         setRows(page.tryouts);
         setTotal(page.total);
       })
@@ -79,7 +82,7 @@ export default function TryoutsListPage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, filter, reloadKey]);
+  }, [search, filter, reloadKey, pagination.page, pagination.size]);
 
   const refilter = (apply: () => void) => {
     setRows(null);
@@ -93,21 +96,6 @@ export default function TryoutsListPage() {
     setReloadKey((key) => key + 1);
   };
 
-  const loadMore = async () => {
-    setLoadingMore(true);
-    const id = gen.current;
-    try {
-      const page = await api.tryouts.list({ ...filters, limit: PAGE_SIZE, offset: rows?.length ?? 0 });
-      if (id !== gen.current) return;
-      setRows((prev) => [...(prev ?? []), ...page.tryouts]);
-      setTotal(page.total);
-    } catch (err) {
-      if (id === gen.current) toast.danger(t.loadErrorTitle, { description: errorText(err, t.loadErrorDescription) });
-    } finally {
-      setLoadingMore(false);
-    }
-  };
-
   const programOf = (id: string) => programs?.find((program) => program.id === id);
 
   const confirmDelete = async () => {
@@ -119,6 +107,7 @@ export default function TryoutsListPage() {
       setTotal((count) => Math.max(0, count - 1));
       toast.success(t.toastDeleted);
       setDeleteTarget(null);
+      setReloadKey((key) => key + 1);
     } catch (err) {
       toast.danger(t.toastDeleteFailedTitle, { description: errorText(err, t.toastDeleteFailedDescription) });
     } finally {
@@ -229,20 +218,13 @@ export default function TryoutsListPage() {
             description={t.loadErrorDescription}
             action={<Button variant="primary" size="sm" onPress={retry}>{t.retry}</Button>}
           />
-        ) : rows === null ? (
+        ) : rows === null || pagination.loading ? (
           <p className="py-14 text-center text-small text-muted">{t.loading}</p>
         ) : rows.length === 0 ? (
           <EmptyState icon={ClipboardList} title={filtered ? t.noMatchTitle : t.emptyTitle} description={filtered ? t.noMatchDescription : t.emptyDescription} />
         ) : (
           <>
-            <DataTable columns={columns} rows={rows} rowKey={(row) => row.id} footer={<span>{t.footerCount(rows.length, total)}</span>} onRowClick={(row) => router.push(`/admin/tryouts/${row.id}`)} />
-            {rows.length < total && (
-              <div className="mt-4 flex justify-center">
-                <Button variant="secondary" size="sm" onPress={loadMore} isDisabled={loadingMore}>
-                  {loadingMore ? t.loadingMore : t.loadMore}
-                </Button>
-              </div>
-            )}
+            <DataTable columns={columns} rows={rows} rowKey={(row) => row.id} footer={<Pagination {...pagination} total={total} />} onRowClick={(row) => router.push(`/admin/tryouts/${row.id}`)} />
           </>
         )}
 

@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { Pagination } from "@/components/pagination";
+import { usePagination } from "@/lib/use-pagination";
 import { useRouter } from "next/navigation";
 import { Button, toast } from "@heroui/react";
 import { CloudOff, Gauge, Lock, Pencil, Plus, Trash2 } from "lucide-react";
@@ -16,7 +18,6 @@ import { useDebounced } from "@/lib/use-debounced";
 import { useAdminKecermatanListT } from "@/lib/i18n/dict/admin-kecermatan-list";
 import { useAdminKecermatanBuilderT } from "@/lib/i18n/dict/admin-kecermatan-builder";
 
-const PAGE_SIZE = 50;
 const itemTypes: KecermatanItemType[] = ["char", "number", "symbol", "emoji", "image", "shape", "mix"];
 
 export default function KecermatanListPage() {
@@ -27,9 +28,9 @@ export default function KecermatanListPage() {
   const [rows, setRows] = useState<KecermatanTestSummary[] | null>(null);
   const [total, setTotal] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
+
   const [reloadKey, setReloadKey] = useState(0);
-  const gen = useRef(0);
+
   const [deleteTarget, setDeleteTarget] = useState<KecermatanTestSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [searchInput, setSearchInput] = useState("");
@@ -39,6 +40,7 @@ export default function KecermatanListPage() {
   });
   const [filter, setFilter] = useState<FilterValue>({});
   const filtered = search.trim() !== "" || !!filter.program_id || !!filter.item_type;
+  const pagination = usePagination([search, filter], reloadKey);
   const filters = {
     ...(filter.program_id ? { program_id: filter.program_id } : {}),
     ...(filter.item_type ? { item_type: filter.item_type as KecermatanItemType } : {}),
@@ -62,11 +64,13 @@ export default function KecermatanListPage() {
 
   useEffect(() => {
     let cancelled = false;
-    gen.current++;
+
     api.kecermatan
-      .list({ ...filters, limit: PAGE_SIZE })
+      .list({ ...filters, limit: pagination.size, offset: pagination.offset })
       .then((page) => {
         if (cancelled) return;
+        if (!pagination.acceptTotal(page.total)) return;
+        setLoadFailed(false);
         setRows(page.tests);
         setTotal(page.total);
       })
@@ -77,7 +81,7 @@ export default function KecermatanListPage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, filter, reloadKey]);
+  }, [search, filter, reloadKey, pagination.page, pagination.size]);
 
   const refilter = (apply: () => void) => {
     setRows(null);
@@ -91,21 +95,6 @@ export default function KecermatanListPage() {
     setReloadKey((key) => key + 1);
   };
 
-  const loadMore = async () => {
-    setLoadingMore(true);
-    const id = gen.current;
-    try {
-      const page = await api.kecermatan.list({ ...filters, limit: PAGE_SIZE, offset: rows?.length ?? 0 });
-      if (id !== gen.current) return;
-      setRows((prev) => [...(prev ?? []), ...page.tests]);
-      setTotal(page.total);
-    } catch (err) {
-      if (id === gen.current) toast.danger(t.loadErrorTitle, { description: errorText(err, t.loadErrorDescription) });
-    } finally {
-      setLoadingMore(false);
-    }
-  };
-
   const confirmDelete = async () => {
     if (!deleteTarget) return;
     setDeleting(true);
@@ -115,6 +104,7 @@ export default function KecermatanListPage() {
       setTotal((count) => Math.max(0, count - 1));
       toast.success(t.toastDeleted);
       setDeleteTarget(null);
+      setReloadKey((key) => key + 1);
     } catch (err) {
       toast.danger(t.toastDeleteFailedTitle, { description: errorText(err, t.toastDeleteFailedDescription) });
     } finally {
@@ -196,20 +186,13 @@ export default function KecermatanListPage() {
           description={t.loadErrorDescription}
           action={<Button variant="primary" size="sm" onPress={retry}>{t.retry}</Button>}
         />
-      ) : rows === null ? (
+      ) : rows === null || pagination.loading ? (
         <p className="py-14 text-center text-small text-muted">{t.loading}</p>
       ) : rows.length === 0 ? (
         <EmptyState icon={Gauge} title={filtered ? t.noMatchTitle : t.emptyTitle} description={filtered ? t.noMatchDescription : t.emptyDescription} />
       ) : (
         <>
-          <DataTable columns={columns} rows={rows} rowKey={(row) => row.id} footer={<span>{t.footerCount(rows.length, total)}</span>} onRowClick={(row) => router.push(`/admin/kecermatan/${row.id}`)} />
-          {rows.length < total && (
-            <div className="mt-4 flex justify-center">
-              <Button variant="secondary" size="sm" onPress={loadMore} isDisabled={loadingMore}>
-                {loadingMore ? t.loadingMore : t.loadMore}
-              </Button>
-            </div>
-          )}
+          <DataTable columns={columns} rows={rows} rowKey={(row) => row.id} footer={<Pagination {...pagination} total={total} />} onRowClick={(row) => router.push(`/admin/kecermatan/${row.id}`)} />
         </>
       )}
 

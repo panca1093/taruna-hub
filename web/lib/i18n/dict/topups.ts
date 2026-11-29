@@ -5,7 +5,7 @@ import { useLocale } from "@/lib/i18n/locale-context";
 const id = {
   pageTitle: "Permintaan Top-up",
   pageDescription: "Periksa bukti transfer sebelum saldo ditambahkan.",
-  shownOf: (n: number, total: number) => `Menampilkan ${n} dari ${total} permintaan`,
+
   tabPending: "Menunggu",
   tabApproved: "Disetujui",
   tabRejected: "Ditolak",
@@ -35,8 +35,7 @@ const id = {
   loadErrorTitle: "Permintaan top-up gagal dimuat",
   loadErrorDescription: "Periksa koneksi lalu coba lagi.",
   retry: "Coba lagi",
-  loadMore: "Muat lebih banyak",
-  loadingMore: "Memuat…",
+
   actionFailed: "Aksi gagal",
   rejectReasonLabel: "Alasan penolakan",
   rejectReasonHint: "Alasan dikirim ke siswa bersama notifikasi penolakan.",
@@ -47,7 +46,7 @@ const id = {
 const en: typeof id = {
   pageTitle: "Top-up Requests",
   pageDescription: "Check the transfer proof before the balance is credited.",
-  shownOf: (n: number, total: number) => `Showing ${n} of ${total} requests`,
+
   tabPending: "Pending",
   tabApproved: "Approved",
   tabRejected: "Rejected",
@@ -77,8 +76,7 @@ const en: typeof id = {
   loadErrorTitle: "Top-up requests could not be loaded",
   loadErrorDescription: "Check the connection and try again.",
   retry: "Try again",
-  loadMore: "Load more",
-  loadingMore: "Loading…",
+
   actionFailed: "Action failed",
   rejectReasonLabel: "Rejection reason",
   rejectReasonHint: "The reason is sent to the student with the rejection notification.",
