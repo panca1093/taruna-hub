@@ -4053,6 +4053,56 @@ paths:
         "422":
           $ref: "#/components/responses/ValidationFailed"
 
+  /api/v1/admin/results/export:
+    get:
+      tags: [results]
+      summary: Export every completed tryout attempt as XLSX (Admin and Operator)
+      description: |
+        Synchronous, no-store workbook with Attempts and one sheet per tryout; no averages or ranks.
+        Same filters as the list, across all pages, ordered by student name, student ID, test title,
+        test ID and stored attempt number ascending. Foreign tenant IDs match no rows.
+        Numeric scores and real Excel datetimes in fixed WIB (+07:00); names are literal strings.
+        No partial or empty workbook: 404 export_empty for no attempts; 422 export_too_many_rows
+        for more than 50000 attempts. Filename hasil-tryout-YYYYMMDD-HHMM.xlsx uses WIB.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: tryout_id
+          in: query
+          schema: {type: string, format: uuid}
+        - name: program_id
+          in: query
+          schema: {type: string, format: uuid}
+        - name: q
+          in: query
+          description: Case-insensitive student name substring; percent and underscore are literal.
+          schema: {type: string, maxLength: 100}
+      responses:
+        "200":
+          description: Completed attempts workbook
+          headers:
+            Content-Disposition:
+              schema: {type: string}
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: {type: string, format: binary}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: export_empty — Tidak ada percobaan selesai untuk diekspor.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: validation_failed for invalid filters, or export_too_many_rows — Ekspor maksimal 50000 percobaan.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
   /api/v1/admin/results/students/{student_id}/tryouts/{tryout_id}:
     get:
       tags: [results]
@@ -5107,6 +5157,57 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+
+  /api/v1/admin/kecermatan-results/export:
+    get:
+      tags: [kecermatan-runtime]
+      summary: Export every completed kecermatan attempt as XLSX (Admin and Operator)
+      description: |
+        Synchronous, no-store workbook with Attempts and one sheet per test with per-kolom counts.
+        Same filters as the list, across all pages; foreign tenant IDs match no rows. Ordered by
+        student name, student ID, test title, test ID and stored attempt number ascending.
+        No averages, progress, ranks or combined scores. Numeric cells and real Excel datetimes
+        in fixed WIB (+07:00); names are literal strings. Filename hasil-kecermatan-YYYYMMDD-HHMM.xlsx
+        uses WIB. No empty or partial workbook: 404 export_empty for zero attempts;
+        422 export_too_many_rows for more than 50000 attempts.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: test_id
+          in: query
+          schema: {type: string, format: uuid}
+        - name: program_id
+          in: query
+          schema: {type: string, format: uuid}
+        - name: q
+          in: query
+          description: Case-insensitive student name substring; percent and underscore are literal.
+          schema: {type: string, maxLength: 100}
+      responses:
+        "200":
+          description: Completed attempts workbook
+          headers:
+            Content-Disposition:
+              schema: {type: string}
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: {type: string, format: binary}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: export_empty — Tidak ada percobaan selesai untuk diekspor.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: validation_failed for invalid filters, or export_too_many_rows — Ekspor maksimal 50000 percobaan.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
 
   /api/v1/admin/kecermatan-results/{id}:
     get:
@@ -7307,6 +7408,8 @@ components:
                 - subtest_order
                 - result_not_ready
                 - explanations_not_released
+                - export_empty
+                - export_too_many_rows
                 - package_in_use
                 - package_too_small
                 - kecermatan_no_credit

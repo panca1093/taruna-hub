@@ -37,6 +37,55 @@ type KecermatanPair struct {
 	TestID    uuid.UUID
 }
 
+func (r *KecermatanRuntimeRepository) ExportAttempts(ctx context.Context, tenantID uuid.UUID, f KecermatanStudentFilter) ([]model.KecResultRow, error) {
+	if tenantID == uuid.Nil {
+		return nil, ErrScopeRequired
+	}
+	search := ""
+	if f.Search != "" {
+		search = likePattern(f.Search)
+	}
+	rows, err := r.db.Query(ctx, `SELECT `+kecResultColumns+kecResultFrom+`
+	 WHERE r.tenant_id = $1 AND ($2::uuid IS NULL OR r.test_id = $2)
+	 AND ($3::uuid IS NULL OR t.program_id = $3) AND ($4 = '' OR u.name ILIKE $4 ESCAPE '\')
+	 ORDER BY u.name, r.user_id, t.title, r.test_id, r.attempt_number LIMIT $5`, tenantID, f.TestID, f.ProgramID, search, f.Limit)
+	if err != nil {
+		return nil, fmt.Errorf("read kecermatan export: %w", err)
+	}
+	defer rows.Close()
+	out := []model.KecResultRow{}
+	for rows.Next() {
+		a, err := scanKecResult(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
+func (r *KecermatanRuntimeRepository) ExportKolom(ctx context.Context, tenantID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID][]model.KecKolom, error) {
+	if tenantID == uuid.Nil {
+		return nil, ErrScopeRequired
+	}
+	rows, err := r.db.Query(ctx, `SELECT session_id, kolom_number, benar, salah, kosong FROM kecermatan_session_kolom
+	 WHERE tenant_id = $1 AND session_id = ANY($2) ORDER BY session_id, kolom_number`, tenantID, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[uuid.UUID][]model.KecKolom{}
+	for rows.Next() {
+		var id uuid.UUID
+		var k model.KecKolom
+		if err := rows.Scan(&id, &k.Number, &k.Benar, &k.Salah, &k.Kosong); err != nil {
+			return nil, err
+		}
+		out[id] = append(out[id], k)
+	}
+	return out, rows.Err()
+}
+
 // KecermatanRuntimeRepository persists attempts, kolom timelines, answers and results. Every rule (credits,
 // deadlines, scoring, ownership beyond the scope arguments) lives in the service; this only reads, writes and locks.
 type KecermatanRuntimeRepository struct {

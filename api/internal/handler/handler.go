@@ -210,6 +210,7 @@ func (h *Handler) Register(e *echo.Echo, apiMiddleware ...echo.MiddlewareFunc) {
 	v1.POST("/admin/tryout-sessions/:id/extensions", h.ExtendSession, httpx.NoStore(), Authenticate(h.auth), RequireRole(model.RoleAdmin, model.RoleOperator))
 	v1.PUT("/tryouts/:id/grace", h.SetTryoutGrace, httpx.NoStore(), Authenticate(h.auth), RequireRole(model.RoleAdmin))
 	v1.GET("/admin/results", h.StaffResults, httpx.NoStore(), Authenticate(h.auth), RequireRole(model.RoleAdmin, model.RoleOperator))
+	v1.GET("/admin/results/export", h.ExportResults, httpx.NoStore(), Authenticate(h.auth), RequireRole(model.RoleAdmin, model.RoleOperator))
 	v1.GET("/admin/results/students/:student_id/tryouts/:tryout_id", h.StaffStudentResults, httpx.NoStore(), Authenticate(h.auth), RequireRole(model.RoleAdmin, model.RoleOperator))
 	v1.GET("/admin/tryouts/:id/leaderboard", h.TryoutLeaderboard, httpx.NoStore(), Authenticate(h.auth), RequireRole(model.RoleAdmin, model.RoleOperator))
 	v1.GET("/admin/settings", h.Settings, httpx.NoStore(), Authenticate(h.auth), RequireRole(model.RoleAdmin))
@@ -249,6 +250,7 @@ func (h *Handler) Register(e *echo.Echo, apiMiddleware ...echo.MiddlewareFunc) {
 	v1.GET("/my/kecermatan-sessions/:id/result", h.KecermatanResult, httpx.NoStore(), Authenticate(h.auth), student)
 	v1.GET("/my/kecermatan-sessions/:id/review", h.KecermatanReview, httpx.NoStore(), Authenticate(h.auth), student)
 	v1.GET("/admin/kecermatan-results", h.StaffKecermatanResults, httpx.NoStore(), Authenticate(h.auth), staff)
+	v1.GET("/admin/kecermatan-results/export", h.ExportKecermatanResults, httpx.NoStore(), Authenticate(h.auth), staff)
 	v1.GET("/admin/kecermatan-results/:id", h.StaffKecermatanResult, httpx.NoStore(), Authenticate(h.auth), staff)
 	v1.GET("/admin/kecermatan-results/students/:student_id/tests/:test_id", h.StaffKecermatanStudentResults, httpx.NoStore(), Authenticate(h.auth), staff)
 

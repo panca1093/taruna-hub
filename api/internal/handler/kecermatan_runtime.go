@@ -504,6 +504,22 @@ func (h *Handler) StaffKecermatanResults(c echo.Context) error {
 	return c.JSON(http.StatusOK, body)
 }
 
+func (h *Handler) ExportKecermatanResults(c echo.Context) error {
+	scope, principal, ok := runtimeCaller(c)
+	if !ok {
+		return httpx.Unauthorized(sessionInvalid)
+	}
+	f := service.KecResultFilter{Search: c.QueryParam("q")}
+	if err := exportFilterIDs(c, map[string]**uuid.UUID{"test_id": &f.TestID, "program_id": &f.ProgramID}); err != nil {
+		return err
+	}
+	book, err := h.kecRuntime.Export(c.Request().Context(), scope, principal, f)
+	if err != nil && !errors.Is(err, service.ErrExportEmpty) && !errors.Is(err, service.ErrExportTooManyRows) {
+		return kecRuntimeError(err)
+	}
+	return workbookResponse(c, book, err)
+}
+
 func (h *Handler) StaffKecermatanStudentResults(c echo.Context) error {
 	scope, principal, ok := runtimeCaller(c)
 	if !ok {
