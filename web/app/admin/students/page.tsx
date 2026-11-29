@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Pagination } from "@/components/pagination";
+import { usePagination } from "@/lib/use-pagination";
 import { Button, toast } from "@heroui/react";
 import { CloudOff, Pencil, Plus, Power, Users, Wallet } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
@@ -19,7 +21,7 @@ import { useStudentsT } from "@/lib/i18n/dict/students";
 import { AccountFormModal, AccountStatusModal } from "../users/account-modals";
 import { GrantAccessButton, GrantAccessModal, StudentAccessSection } from "./student-access";
 
-const PAGE_SIZE = 50;
+
 const SEARCH_DEBOUNCE_MS = 300;
 const LEDGER_SIZE = 20;
 const STUDENT_ROLES: AdminUser["role"][] = ["student"];
@@ -42,10 +44,9 @@ export default function StudentsPage() {
   const [rows, setRows] = useState<AdminUser[] | null>(null);
   const [total, setTotal] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [moreFailed, setMoreFailed] = useState("");
+
   const [reloadKey, setReloadKey] = useState(0);
-  const gen = useRef(0);
+
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
@@ -55,6 +56,7 @@ export default function StudentsPage() {
   const [grantTarget, setGrantTarget] = useState<AdminUser | null>(null);
   const [accessKey, setAccessKey] = useState(0);
   const activeFilter = status === "all" ? undefined : status === "active";
+  const pagination = usePagination([query, activeFilter]);
 
   const [detail, setDetail] = useState<AdminUser | null>(null);
   const [detailEntries, setDetailEntries] = useState<WalletEntry[] | null>(null);
@@ -70,11 +72,12 @@ export default function StudentsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    gen.current++;
+
     api.adminUsers
-      .list({ role: "student", q: query, active: activeFilter, limit: PAGE_SIZE })
+      .list({ role: "student", q: query, active: activeFilter, limit: pagination.size, offset: pagination.offset })
       .then((page) => {
         if (cancelled) return;
+        if (!pagination.acceptTotal(page.total)) return;
         setRows(page.users);
         setTotal(page.total);
       })
@@ -84,7 +87,8 @@ export default function StudentsPage() {
     return () => {
       cancelled = true;
     };
-  }, [query, activeFilter, reloadKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, activeFilter, reloadKey, pagination.page, pagination.size]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -92,7 +96,6 @@ export default function StudentsPage() {
       if (next === query) return;
       setRows(null);
       setLoadFailed(false);
-      setMoreFailed("");
       setQuery(next);
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
@@ -101,7 +104,6 @@ export default function StudentsPage() {
   const reload = (next: string) => {
     setRows(null);
     setLoadFailed(false);
-    setMoreFailed("");
     if (next === query) {
       setReloadKey((key) => key + 1);
       return;
@@ -109,30 +111,7 @@ export default function StudentsPage() {
     setQuery(next);
   };
 
-  const loadMore = async () => {
-    setLoadingMore(true);
-    setMoreFailed("");
-    const id = gen.current;
-    try {
-      const page = await api.adminUsers.list({
-        role: "student",
-        q: query,
-        active: activeFilter,
-        limit: PAGE_SIZE,
-        offset: rows?.length ?? 0,
-      });
-      if (id !== gen.current) return;
-      setRows((prev) => {
-        const seen = new Set((prev ?? []).map((row) => row.id));
-        return [...(prev ?? []), ...page.users.filter((row) => !seen.has(row.id))];
-      });
-      setTotal(page.total);
-    } catch (err) {
-      if (id === gen.current) setMoreFailed(errorText(err, t.loadErrorDescription));
-    } finally {
-      setLoadingMore(false);
-    }
-  };
+
 
   const loadLedger = async (studentId: string) => {
     setDetailEntries(null);
@@ -192,6 +171,7 @@ export default function StudentsPage() {
   };
 
   const replaceRow = (user: AdminUser) => {
+    setReloadKey((key) => key + 1);
     setRows((prev) => prev?.map((row) => (row.id === user.id ? user : row)) ?? prev);
     setDetail((prev) => (prev?.id === user.id ? user : prev));
   };
@@ -308,7 +288,7 @@ export default function StudentsPage() {
             </Button>
           }
         />
-      ) : rows === null ? (
+      ) : rows === null || pagination.loading ? (
         <p className="py-14 text-center text-caption text-muted">{t.loading}</p>
       ) : rows.length === 0 ? (
         <EmptyState
@@ -318,15 +298,7 @@ export default function StudentsPage() {
         />
       ) : (
         <>
-          <DataTable columns={columns} rows={rows} rowKey={(student) => student.id} onRowClick={openDetail} />
-          {moreFailed !== "" && <p className="mt-3 text-center text-caption text-danger">{moreFailed}</p>}
-          {rows.length < total && (
-            <div className="mt-4 flex justify-center">
-              <Button variant="secondary" size="sm" onPress={loadMore} isDisabled={loadingMore}>
-                {loadingMore ? t.loadingMore : t.loadMore}
-              </Button>
-            </div>
-          )}
+          <DataTable columns={columns} rows={rows} rowKey={(student) => student.id} onRowClick={openDetail} footer={<Pagination {...pagination} total={total} />} />
         </>
       )}
 
