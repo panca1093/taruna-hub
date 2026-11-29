@@ -5,10 +5,10 @@ import { Button } from "@heroui/react";
 import { Download } from "lucide-react";
 import { Icon } from "@/components/icon";
 import { SelectInput } from "@/components/ui/form";
-import { api, ApiError, type Program } from "@/lib/api/client";
+import { api, ApiError, type Program, type TryoutSummary } from "@/lib/api/client";
 import { useResultControlsT } from "@/lib/i18n/dict/result-controls";
 
-type TestOption = { id: string; title: string; program_id: string };
+type TestOption = Pick<TryoutSummary, "id" | "title" | "program_id">;
 
 export function useResultOptions(kind: "tryout" | "kecermatan") {
   const [tests, setTests] = useState<TestOption[]>([]);

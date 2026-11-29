@@ -74,6 +74,7 @@ export default function StudentOrdersPage() {
           .then((fresh) => {
             if (fresh.status !== o.status) {
               setOrders((prev) => (prev ?? []).map((row) => (row.id === fresh.id ? fresh : row)));
+              setReloadKey((key) => key + 1);
             }
           })
           .catch(() => {}),
@@ -86,6 +87,7 @@ export default function StudentOrdersPage() {
     try {
       const cancelled = await api.orders.cancel(orderId);
       setOrders((prev) => (prev ?? []).map((row) => (row.id === cancelled.id ? cancelled : row)));
+      setReloadKey((key) => key + 1);
     } catch (err) {
       // A payment that already succeeded answers 409; the poll then shows the confirmed order.
       toast.danger(t.cancelFailed, { description: errorText(err, t.loadErrorDescription) });

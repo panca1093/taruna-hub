@@ -199,11 +199,11 @@ export type TopupBody = components["schemas"]["TopupCreateRequest"];
 export type Asset = components["schemas"]["Asset"];
 export type AssetLink = components["schemas"]["AssetURL"];
 
-/** Filters of `GET /api/v1/admin/results`; an absent field is not sent at all. */
 export type KecermatanResultFilters = NonNullable<paths["/api/v1/admin/kecermatan-results"]["get"]["parameters"]["query"]>;
 type TryoutExportFilters = NonNullable<paths["/api/v1/admin/results/export"]["get"]["parameters"]["query"]>;
 type KecermatanExportFilters = NonNullable<paths["/api/v1/admin/kecermatan-results/export"]["get"]["parameters"]["query"]>;
 
+/** Filters of `GET /api/v1/admin/results`; an absent field is not sent at all. */
 export type StaffResultFilters = Omit<
   NonNullable<paths["/api/v1/admin/results"]["get"]["parameters"]["query"]>,
   "limit" | "offset"
