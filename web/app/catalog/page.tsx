@@ -1,6 +1,8 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import { Pagination } from "@/components/pagination";
+import { usePagination } from "@/lib/use-pagination";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@heroui/react";
@@ -14,13 +16,13 @@ import { CardKicker } from "@/components/page-blocks";
 import { SelectInput, TextInput } from "@/components/ui/form";
 import { useSession } from "@/lib/session-context";
 import { useCatalogT } from "@/lib/i18n/dict/catalog";
-import { api, type PublicProduct } from "@/lib/api/client";
+import { api, type PublicProduct, type PublicProgram } from "@/lib/api/client";
 import { formatIDR } from "@/lib/format-money";
 import { cn } from "@/lib/cn";
 
 type TypeFilter = "all" | "individual" | "bundle" | "kecermatan";
 
-const PAGE_SIZE = 60;
+
 
 function CatalogContent() {
   const params = useSearchParams();
@@ -31,7 +33,9 @@ function CatalogContent() {
   const { role } = useSession();
   const t = useCatalogT();
 
-  const [options, setOptions] = useState<PublicProduct[] | null>(null);
+  const [options, setOptions] = useState<PublicProgram[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const pagination = usePagination([programCode, type, appliedSearch]);
   const [rows, setRows] = useState<PublicProduct[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -39,9 +43,9 @@ function CatalogContent() {
   useEffect(() => {
     let cancelled = false;
     api.catalog
-      .products({ limit: 100 })
+      .programs()
       .then((page) => {
-        if (!cancelled) setOptions(page.products);
+        if (!cancelled) setOptions(page.programs);
       })
       .catch(() => {
         if (!cancelled) setOptions([]);
@@ -57,13 +61,13 @@ function CatalogContent() {
   }, [search]);
 
   const programs = (options ?? []).reduce<{ id: string; label: string }[]>((list, product) => {
-    if (!list.some((item) => item.id === product.program_code)) {
-      list.push({ id: product.program_code, label: `${product.program_code} · ${product.program_name}` });
+    if (!list.some((item) => item.id === product.code)) {
+      list.push({ id: product.code, label: `${product.code} · ${product.name}` });
     }
     return list;
   }, []);
 
-  const programID = options?.find((product) => product.program_code === programCode)?.program_id;
+  const programID = options?.find((program) => program.code === programCode)?.id;
   const unknownProgram = options !== null && programCode !== "all" && programID === undefined;
 
   useEffect(() => {
@@ -74,10 +78,13 @@ function CatalogContent() {
         ...(programID ? { program_id: programID } : {}),
         ...(type === "all" ? {} : { type }),
         ...(appliedSearch === "" ? {} : { q: appliedSearch }),
-        limit: PAGE_SIZE,
+        limit: pagination.size,
+        offset: pagination.offset,
       })
       .then((page) => {
         if (cancelled) return;
+        if (!pagination.acceptTotal(page.total)) return;
+        setTotal(page.total);
         setRows(page.products);
       })
       .catch(() => {
@@ -86,7 +93,8 @@ function CatalogContent() {
     return () => {
       cancelled = true;
     };
-  }, [options, unknownProgram, programID, type, appliedSearch, reloadKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [options, unknownProgram, programID, type, appliedSearch, reloadKey, pagination.page, pagination.size]);
 
   const retry = () => {
     setRows(null);
@@ -182,16 +190,21 @@ function CatalogContent() {
             </Button>
           }
         />
-      ) : rows === null ? (
+      ) : unknownProgram ? (
+        <EmptyState className="mt-10" icon={PackageSearch} title={t.emptyTitle} description={t.emptyDescription} />
+      ) : rows === null || pagination.loading ? (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 3 }).map((_, index) => (
             <div key={index} className="h-70 animate-pulse rounded-card border border-border bg-surface" />
           ))}
         </div>
-      ) : unknownProgram || rows.length === 0 ? (
+      ) : rows.length === 0 ? (
         <EmptyState className="mt-10" icon={PackageSearch} title={t.emptyTitle} description={t.emptyDescription} />
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{rows.map(renderCard)}</div>
+        <>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{rows.map(renderCard)}</div>
+          <div className="mt-5"><Pagination {...pagination} total={total} /></div>
+        </>
       )}
     </>
   );

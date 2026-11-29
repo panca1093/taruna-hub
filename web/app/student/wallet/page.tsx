@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { Pagination } from "@/components/pagination";
+import { usePagination } from "@/lib/use-pagination";
 import Link from "next/link";
 import { Button, Chip } from "@heroui/react";
 import { ArrowDownLeft, ArrowUpRight, CloudOff, Wallet as WalletIcon } from "lucide-react";
@@ -12,12 +14,12 @@ import { FilterMenu, type FilterValue } from "@/components/filter-menu";
 import { TopupStatusBadge } from "@/components/status-badge";
 import { LinkButton } from "@/components/ui/link-button";
 import { cn } from "@/lib/cn";
-import { api, errorText, type Topup, type Wallet, type WalletEntry } from "@/lib/api/client";
+import { api, type Topup, type Wallet, type WalletEntry } from "@/lib/api/client";
 import { formatIDR, formatSignedIDR } from "@/lib/format-money";
 import { useStudentWalletT } from "@/lib/i18n/dict/student-wallet";
 import { useWalletTopupT } from "@/lib/i18n/dict/wallet-topup";
 
-const PAGE_SIZE = 50;
+
 
 const when = (iso: string) => new Date(iso).toLocaleString();
 
@@ -28,20 +30,19 @@ export default function StudentWalletPage() {
   const [entries, setEntries] = useState<WalletEntry[] | null>(null);
   const [total, setTotal] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [moreFailed, setMoreFailed] = useState("");
+
   const [reloadKey, setReloadKey] = useState(0);
   const [topups, setTopups] = useState<Topup[]>([]);
   const [filter, setFilter] = useState<FilterValue>({});
   const [hasData, setHasData] = useState(false);
-  const gen = useRef(0);
   const kind = (filter.kind || undefined) as WalletEntry["kind"] | undefined;
+  const pagination = usePagination(kind);
   useEffect(() => {
     let cancelled = false;
-    gen.current++;
-    Promise.all([api.wallet.get(), api.wallet.entries({ kind, limit: PAGE_SIZE }), api.topups.list({ limit: PAGE_SIZE })])
+    Promise.all([api.wallet.get(), api.wallet.entries({ kind, limit: pagination.size, offset: pagination.offset }), api.topups.list({ limit: 50 })])
       .then(([head, page, requests]) => {
         if (cancelled) return;
+        if (!pagination.acceptTotal(page.total)) return;
         setWallet(head);
         setEntries(page.entries);
         setTotal(page.total);
@@ -54,7 +55,8 @@ export default function StudentWalletPage() {
     return () => {
       cancelled = true;
     };
-  }, [kind, reloadKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, reloadKey, pagination.page, pagination.size]);
 
   // Coming back from Midtrans: refresh the page once a pending gateway top-up has been settled by the server.
   useEffect(() => {
@@ -82,24 +84,7 @@ export default function StudentWalletPage() {
 
   const topupCodes = new Map(topups.map((topup) => [topup.id, topup.code]));
 
-  const loadMore = async () => {
-    setLoadingMore(true);
-    setMoreFailed("");
-    const id = gen.current;
-    try {
-      const page = await api.wallet.entries({ kind, limit: PAGE_SIZE, offset: entries?.length ?? 0 });
-      if (id !== gen.current) return;
-      setEntries((prev) => {
-        const seen = new Set((prev ?? []).map((entry) => entry.id));
-        return [...(prev ?? []), ...page.entries.filter((entry) => !seen.has(entry.id))];
-      });
-      setTotal(page.total);
-    } catch (err) {
-      if (id === gen.current) setMoreFailed(errorText(err, t.loadErrorDescription));
-    } finally {
-      setLoadingMore(false);
-    }
-  };
+
 
   return (
     <AppShell
@@ -174,7 +159,7 @@ export default function StudentWalletPage() {
                 </Button>
               }
             />
-          ) : entries === null ? (
+          ) : entries === null || pagination.loading ? (
             <p className="py-14 text-center text-small text-muted">{t.loading}</p>
           ) : entries.length === 0 && !kind ? (
             <EmptyState icon={WalletIcon} title={t.emptyTitle} description={t.emptyDescription} />
@@ -243,14 +228,7 @@ export default function StudentWalletPage() {
                   </table>
                 </div>
               </div>
-              {moreFailed !== "" && <p className="text-center text-small text-danger">{moreFailed}</p>}
-              {entries.length < total && (
-                <div className="flex justify-center">
-                  <Button variant="secondary" onPress={loadMore} isDisabled={loadingMore}>
-                    {loadingMore ? t.loadingMore : t.loadMore}
-                  </Button>
-                </div>
-              )}
+              <Pagination {...pagination} total={total} />
             </>
           )}
         </div>
