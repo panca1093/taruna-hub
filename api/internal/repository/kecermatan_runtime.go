@@ -73,7 +73,7 @@ func (r *KecermatanRuntimeRepository) ExportKolom(ctx context.Context, tenantID 
 	rows, err := r.db.Query(ctx, `SELECT session_id, kolom_number, benar, salah, kosong FROM kecermatan_session_kolom
 	 WHERE tenant_id = $1 AND session_id = ANY($2) ORDER BY session_id, kolom_number`, tenantID, ids)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read kecermatan export kolom: %w", err)
 	}
 	defer rows.Close()
 	out := map[uuid.UUID][]model.KecKolom{}
@@ -81,7 +81,7 @@ func (r *KecermatanRuntimeRepository) ExportKolom(ctx context.Context, tenantID 
 		var id uuid.UUID
 		var k model.KecKolom
 		if err := rows.Scan(&id, &k.Number, &k.Benar, &k.Salah, &k.Kosong); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("scan kecermatan export kolom: %w", err)
 		}
 		out[id] = append(out[id], k)
 	}

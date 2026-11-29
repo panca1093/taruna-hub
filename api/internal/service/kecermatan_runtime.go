@@ -646,6 +646,7 @@ func (s *KecermatanRuntimeService) export(ctx context.Context, scope HostScope, 
 	return ResultWorkbook{Data: data, FileName: "hasil-kecermatan-" + s.now().In(wib).Format("20060102-1504") + ".xlsx"}, err
 }
 
+// StaffResults lists one row per student and test with at least one completed attempt.
 func (s *KecermatanRuntimeService) StaffResults(ctx context.Context, scope HostScope, principal model.Principal, filter KecResultFilter) ([]KecStudentSummary, int, error) {
 	tenantID, err := questionTenant(scope, principal)
 	if err != nil {
