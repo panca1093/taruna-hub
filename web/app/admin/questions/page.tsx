@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Pagination } from "@/components/pagination";
+import { usePagination } from "@/lib/use-pagination";
 import { Button, toast } from "@heroui/react";
 import { AlertTriangle, CloudOff, Eye, FileQuestion, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
@@ -19,7 +21,7 @@ import { useDebounced } from "@/lib/use-debounced";
 import { isDocEmpty } from "@/lib/rich-doc";
 import { useAdminQuestionsPageT } from "@/lib/i18n/dict/admin-questions-page";
 
-const PAGE_SIZE = 50;
+
 
 // Mirrors what bodyOf sends: empty options are dropped, except the fixed true/false pair.
 const viewOfDraft = (draft: QuestionDraft): PreviewView => ({
@@ -40,9 +42,9 @@ export default function QuestionsPage() {
   const [rows, setRows] = useState<Question[] | null>(null);
   const [total, setTotal] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
+
   const [reloadKey, setReloadKey] = useState(0);
-  const gen = useRef(0);
+
 
   const [filter, setFilter] = useState(emptyQuestionFilter);
   const [searchInput, setSearchInput] = useState("");
@@ -70,6 +72,7 @@ export default function QuestionsPage() {
   }, []);
 
   const filters = { ...questionFilterQuery(filter), ...(search.trim() === "" ? {} : { q: search.trim() }) };
+  const pagination = usePagination(filters);
 
   useEffect(() => {
     let cancelled = false;
@@ -89,11 +92,12 @@ export default function QuestionsPage() {
   // Same pattern as app/admin/programs: the promise settles into state, never during the effect body.
   useEffect(() => {
     let cancelled = false;
-    gen.current++;
+
     api.questions
-      .list({ ...filters, limit: PAGE_SIZE })
+      .list({ ...filters, limit: pagination.size, offset: pagination.offset })
       .then((page) => {
         if (cancelled) return;
+        if (!pagination.acceptTotal(page.total)) return;
         setRows(page.questions);
         setTotal(page.total);
       })
@@ -104,7 +108,7 @@ export default function QuestionsPage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter, search, reloadKey]);
+  }, [filter, search, reloadKey, pagination.page, pagination.size]);
 
   // A new filter starts from the loading state; doing it in the handler keeps the effect free of
   // synchronous state updates.
@@ -120,20 +124,7 @@ export default function QuestionsPage() {
     setReloadKey((key) => key + 1);
   };
 
-  const loadMore = async () => {
-    setLoadingMore(true);
-    const id = gen.current;
-    try {
-      const page = await api.questions.list({ ...filters, limit: PAGE_SIZE, offset: rows?.length ?? 0 });
-      if (id !== gen.current) return;
-      setRows((prev) => [...(prev ?? []), ...page.questions]);
-      setTotal(page.total);
-    } catch (err) {
-      if (id === gen.current) toast.danger(t.loadErrorTitle, { description: errorText(err, t.loadErrorDescription) });
-    } finally {
-      setLoadingMore(false);
-    }
-  };
+
 
   const programOf = (id: string) => programs?.find((program) => program.id === id);
   const subjectName = (question: Question) =>
@@ -242,6 +233,7 @@ export default function QuestionsPage() {
       setTotal((count) => Math.max(0, count - 1));
       toast.success(t.toastDeleted);
       setDeleteTarget(null);
+      setReloadKey((key) => key + 1);
     } catch (err) {
       toast.danger(t.toastDeleteFailedTitle, { description: errorText(err, t.toastDeleteFailedDescription) });
     } finally {
@@ -336,20 +328,13 @@ export default function QuestionsPage() {
             description={t.loadErrorDescription}
             action={<Button variant="primary" size="sm" onPress={retry}>{t.retry}</Button>}
           />
-        ) : rows === null ? (
+        ) : rows === null || pagination.loading ? (
           <p className="py-14 text-center text-small text-muted">{t.loading}</p>
         ) : rows.length === 0 ? (
           <EmptyState icon={FileQuestion} title={t.emptyTitle} description={t.emptyDescription} action={<Button variant="primary" size="sm" onPress={openCreate}>{t.addQuestion}</Button>} />
         ) : (
           <>
-            <DataTable columns={columns} rows={rows} rowKey={(question) => question.id} footer={<span>{t.footerCount(rows.length, total)}</span>} onRowClick={setPreview} />
-            {rows.length < total && (
-              <div className="mt-4 flex justify-center">
-                <Button variant="secondary" size="sm" onPress={loadMore} isDisabled={loadingMore}>
-                  {loadingMore ? t.loadingMore : t.loadMore}
-                </Button>
-              </div>
-            )}
+            <DataTable columns={columns} rows={rows} rowKey={(question) => question.id} footer={<Pagination {...pagination} total={total} />} onRowClick={setPreview} />
           </>
         )}
 
