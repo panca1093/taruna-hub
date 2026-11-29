@@ -688,17 +688,19 @@ For every slice, use this verification loop:
 
 <a id="p21"></a>
 
-### P21 — Result dashboards and result PDFs
+### P21 — Result dashboards, result PDFs and synchronous Excel reporting
 
 **Status:** done, lean — tryout results filter by tryout and program with the IRT flag and kecermatan results gain composites and remaining attempts ([docs/result-dashboards.md](../docs/result-dashboards.md)); driven in the browser on 2026-11-08. The server-side CSV/XLSX export built on 2026-11-08 (`POST /results/exports`, `exports` table and queue, `export-ready` email) was **removed on 2026-11-21** by owner decision (RECONCILIATION §2; migration 000031): results are downloaded as browser-built PDFs of the per-student result page. Backend removal and the browser PDF UI (single and combined) are done; the combined PDF is capped at 30 rows and its failure banner, retry and leaving the page mid-download were not demoed · **Size:** M · **Depends:** P02, P06, P17, P18
 
 **Outcome:** Staff filter results and download per-student result PDFs, one or several selected students combined, built in the browser.
 
-**DB / backend / integration:** Scoped list/detail filters for both test types; the per-student detail endpoints feed the browser PDF. No export job, table or endpoint.
+**2026-11-29 owner amendment / phase 2:** Synchronous Excel reporting of every completed attempt is added alongside PDFs (RECONCILIATION §2). The web now has Program → Tes options, filtered workbook downloads, server-side kecermatan sorting, explicit 20/50/100-row navigation and PDF row-object selection across pages. Implementation is complete; phase-2 browser acceptance is pending reviewer verification. Existing browser evidence above/below predates this amendment and is not evidence for the new controls.
+
+**DB / backend / integration:** Scoped list/detail filters for both test types; the per-student detail endpoints feed the browser PDF. Synchronous `GET /api/v1/admin/results/export` and `GET /api/v1/admin/kecermatan-results/export` supply XLSX; there is still no export job or table.
 
 **Files / frontend:** web/app/admin/results and kecermatan-results; browser PDF capture.
 
-**Interfaces:** Replaces the CSV/XLSX export of FR-ADM-RES-04 with browser PDFs (RECONCILIATION §2) and completes the kecermatan dashboard.
+**Interfaces:** Browser PDFs (2026-11-21) plus synchronous per-attempt XLSX reporting (2026-11-29) amend FR-ADM-RES-04; CSV, export history, queue and email remain excluded (RECONCILIATION §2).
 
 **Acceptance scenarios:**
 
@@ -707,8 +709,10 @@ For every slice, use this verification loop:
 - [x] Staff download one student's result, or several selected students combined, as a PDF built in the browser.
   - Browser 2026-11-21 on a copy of the local database: three tryout results selected with the header checkbox gave one 3-page PDF and seven kecermatan results one 7-page PDF, one student per page with the page height following the content; the detail page's single PDF has the same page size and look as that student's page in the combined file. Not demoed: the 30-row cap, the failure banner with retry, and leaving the page mid-download.
 - The former CSV/XLSX, export-link isolation and worker-retry boxes were dropped with the server-side export on 2026-11-21 (RECONCILIATION §2).
+- [ ] Reviewer exercises phase-2 pagination, dependent filters, server sorting, filtered Excel download/error states and PDF selection across pages in the browser.
+  - Deferred to the reviewer by the phase-2 task; no browser verification claimed here. Static/type/lint/build verification is recorded in the delivery report, not substituted for browser acceptance.
 
-**Decision / verification gate:** Owner decision 2026-11-21: results leave as PDFs only; no spreadsheet export of any kind.
+**Decision / verification gate:** Owner decision 2026-11-29 adds a synchronous Excel workbook of every matching completed attempt alongside, not replacing, the browser PDFs. No exports table/job/email. PRD unchanged.
 
 <a id="p22"></a>
 
