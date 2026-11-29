@@ -694,7 +694,7 @@ For every slice, use this verification loop:
 
 **Outcome:** Staff filter results and download per-student result PDFs, one or several selected students combined, built in the browser.
 
-**2026-11-29 owner amendment / phase 2:** Synchronous Excel reporting of every completed attempt is added alongside PDFs (RECONCILIATION §2). The web now has Program → Tes options, filtered workbook downloads, server-side kecermatan sorting, explicit 20/50/100-row navigation and PDF row-object selection across pages. Implementation is complete; phase-2 browser acceptance is pending reviewer verification. Existing browser evidence above/below predates this amendment and is not evidence for the new controls.
+**2026-11-29 owner amendment:** Synchronous Excel reporting of every completed attempt is added alongside PDFs (RECONCILIATION §2). The web has Program → Tes options, filtered workbook downloads, server-side kecermatan sorting, explicit 20/50/100-row navigation and PDF selection that survives page changes.
 
 **DB / backend / integration:** Scoped list/detail filters for both test types; the per-student detail endpoints feed the browser PDF. Synchronous `GET /api/v1/admin/results/export` and `GET /api/v1/admin/kecermatan-results/export` supply XLSX; there is still no export job or table.
 
@@ -709,8 +709,8 @@ For every slice, use this verification loop:
 - [x] Staff download one student's result, or several selected students combined, as a PDF built in the browser.
   - Browser 2026-11-21 on a copy of the local database: three tryout results selected with the header checkbox gave one 3-page PDF and seven kecermatan results one 7-page PDF, one student per page with the page height following the content; the detail page's single PDF has the same page size and look as that student's page in the combined file. Not demoed: the 30-row cap, the failure banner with retry, and leaving the page mid-download.
 - The former CSV/XLSX, export-link isolation and worker-retry boxes were dropped with the server-side export on 2026-11-21 (RECONCILIATION §2).
-- [ ] Reviewer exercises phase-2 pagination, dependent filters, server sorting, filtered Excel download/error states and PDF selection across pages in the browser.
-  - Deferred to the reviewer by the phase-2 task; no browser verification claimed here. Static/type/lint/build verification is recorded in the delivery report, not substituted for browser acceptance.
+- [x] Staff page through results 20/50/100 at a time, filter Program then Tes, sort kecermatan results on the server, download a filtered Excel workbook of every completed attempt, and keep a PDF selection across pages.
+  - Browser 2026-11-29 on a local database with 75 student x test rows per type (135 tryout and 276 kecermatan attempts): pages 1-20 / 21-40 / 61-75 with Previous/Next disabled at the bounds, size 100 shows all 75; ketelitian desc then asc continues across the page boundary and the requests carry `sort`/`dir`; changing Program clears a Tes outside it; 2 rows ticked on page 1 plus 1 on page 2 gave "Unduh PDF (3)"; the UI workbook for one program held all 156 attempts of its test and an empty filter answered "Tidak ada hasil untuk diekspor"; no page-level horizontal overflow at 320/390/768/1024/1440. Workbooks re-read with openpyxl (numbers numeric, dates as datetimes, no formula cells); not opened in Excel or LibreOffice.
 
 **Decision / verification gate:** Owner decision 2026-11-29 adds a synchronous Excel workbook of every matching completed attempt alongside, not replacing, the browser PDFs. No exports table/job/email. PRD unchanged.
 
