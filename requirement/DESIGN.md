@@ -246,6 +246,8 @@ Reuse [AppShell](../web/components/app-shell.tsx) for authenticated operational 
 
 Quick wallet: the `WalletPopover` trigger sits in the student topbar and is the single mount point for the wallet popover.
 
+Staff Overview uses lucide `House`. Expanded sidebar and mobile accordion headers show their existing group icon (`MonitorDot`, `Layers`, `Wallet`, `SlidersHorizontal`) through `Icon size="nav"`, decoratively beside the label and chevron. The collapsed rail and disclosure semantics are unchanged.
+
 Account menu (header, every role): avatar, name and role open a HeroUI `Dropdown` (arrow keys, type-ahead, Escape closes and returns focus to the trigger). Students get Profil `/student/profile`, Riwayat pesanan `/student/orders`, Saldo dan transaksi `/student/wallet`; all roles get Tema and Bahasa (the existing theme and locale state, shown with their current value) and Keluar (danger, existing logout flow and redirect). The header no longer carries separate theme and language buttons.
 
 Guidelines:
