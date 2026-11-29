@@ -19,8 +19,6 @@ import { useDebounced } from "@/lib/use-debounced";
 import { formatIDR } from "@/lib/format-money";
 import { useTopupsT } from "@/lib/i18n/dict/topups";
 
-
-
 export default function TopupsPage() {
   const t = useTopupsT();
   const [rows, setRows] = useState<Topup[] | null>(null);
@@ -80,8 +78,6 @@ export default function TopupsPage() {
     setLoadFailed(false);
     apply();
   };
-
-
 
   const closeDetail = () => {
     setDetail(null);

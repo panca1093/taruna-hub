@@ -22,8 +22,6 @@ import { cn } from "@/lib/cn";
 
 type TypeFilter = "all" | "individual" | "bundle" | "kecermatan";
 
-
-
 function CatalogContent() {
   const params = useSearchParams();
   const [programCode, setProgramCode] = useState<string>(params.get("program") ?? "all");

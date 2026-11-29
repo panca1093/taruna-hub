@@ -22,7 +22,6 @@ import { formatIDR } from "@/lib/format-money";
 import { useProductsT } from "@/lib/i18n/dict/products";
 import { cn } from "@/lib/cn";
 
-
 const dateInput = (iso: string | null) => (iso ? iso.slice(0, 10) : "");
 
 interface ProductForm {
@@ -171,8 +170,6 @@ export default function ProductsPage() {
     setLoadFailed(false);
     setReloadKey((key) => key + 1);
   };
-
-
 
   const programOf = (id: string) => programs?.find((program) => program.id === id);
 

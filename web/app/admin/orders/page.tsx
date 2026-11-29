@@ -21,8 +21,6 @@ import { useOrdersT } from "@/lib/i18n/dict/orders";
 import { useSession } from "@/lib/session-context";
 import { RevenueRecapSection } from "./revenue-recap";
 
-
-
 export default function OrdersPage() {
   const t = useOrdersT();
   const { role } = useSession();
@@ -87,8 +85,6 @@ export default function OrdersPage() {
     setLoadFailed(false);
     apply();
   };
-
-
 
   const closeDetail = () => {
     setDetail(null);

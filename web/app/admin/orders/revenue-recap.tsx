@@ -13,8 +13,6 @@ import { api, type RevenueRecap } from "@/lib/api/client";
 import { formatIDR } from "@/lib/format-money";
 import { useReportT } from "@/lib/i18n/dict/report";
 
-
-
 type Range = { from: string; to: string };
 type Bucket = RevenueRecap["by_payment_method"][number];
 type Day = RevenueRecap["days"][number];
@@ -57,8 +55,6 @@ export function RevenueRecapSection() {
     setRange(draft);
     setReloadKey((key) => key + 1);
   };
-
-
 
   const bucketColumns = (labels: Record<string, string>): Column<Bucket>[] => [
     { key: "key", header: t.colGroup, render: (b) => labels[b.key] ?? b.key },

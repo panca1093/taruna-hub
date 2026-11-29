@@ -19,7 +19,6 @@ import { SearchField } from "@/components/filter-menu";
 import { api, type Leaderboard, type StaffResultStudentRow } from "@/lib/api/client";
 import { useResultsT } from "@/lib/i18n/dict/results";
 
-
 const BOARD_SIZE = 20;
 const MAX_SELECTED = 30;
 const SEARCH_DEBOUNCE_MS = 300;

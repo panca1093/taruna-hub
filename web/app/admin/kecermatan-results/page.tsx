@@ -20,7 +20,6 @@ import { SearchField } from "@/components/filter-menu";
 import { api, type KecermatanStaffStudentRow, type KecermatanResultFilters } from "@/lib/api/client";
 import { useKecermatanResultsT } from "@/lib/i18n/dict/results";
 
-
 const MAX_SELECTED = 30;
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -99,8 +98,6 @@ export default function KecermatanResultsPage() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [testFilter, programFilter, search, sort, dir, reloadKey, pagination.page, pagination.size]);
-
-
 
   const working = bulk.status === "working";
 

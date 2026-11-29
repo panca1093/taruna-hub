@@ -21,8 +21,6 @@ import { useDebounced } from "@/lib/use-debounced";
 import { isDocEmpty } from "@/lib/rich-doc";
 import { useAdminQuestionsPageT } from "@/lib/i18n/dict/admin-questions-page";
 
-
-
 // Mirrors what bodyOf sends: empty options are dropped, except the fixed true/false pair.
 const viewOfDraft = (draft: QuestionDraft): PreviewView => ({
   type: draft.type,
@@ -44,7 +42,6 @@ export default function QuestionsPage() {
   const [loadFailed, setLoadFailed] = useState(false);
 
   const [reloadKey, setReloadKey] = useState(0);
-
 
   const [filter, setFilter] = useState(emptyQuestionFilter);
   const [searchInput, setSearchInput] = useState("");
@@ -124,8 +121,6 @@ export default function QuestionsPage() {
     setLoadFailed(false);
     setReloadKey((key) => key + 1);
   };
-
-
 
   const programOf = (id: string) => programs?.find((program) => program.id === id);
   const subjectName = (question: Question) =>

@@ -13,8 +13,6 @@ import { QuestionPreview, viewOfQuestion } from "@/components/admin/question-pre
 import { DifficultyBadge, ProgramBadge, QuestionTypeBadge } from "@/components/status-badge";
 import { useAdminQuestionPickerDrawerT } from "@/lib/i18n/dict/admin-question-picker-drawer";
 
-
-
 /** What the builder needs to render an assigned row before and after a save. */
 export interface PickedQuestion {
   id: string;
@@ -108,8 +106,6 @@ export function QuestionPickerDrawer({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, filters, reloadKey, pagination.page, pagination.size]);
-
-
 
   const resetOnOpen = (open: boolean) => {
     onOpenChange(open);

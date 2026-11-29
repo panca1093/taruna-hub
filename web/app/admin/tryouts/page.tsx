@@ -19,8 +19,6 @@ import { useDebounced } from "@/lib/use-debounced";
 import { useAdminTryoutsListT } from "@/lib/i18n/dict/admin-tryouts-list";
 import { useStatusBadgeT } from "@/lib/i18n/dict/status-badge";
 
-
-
 export default function TryoutsListPage() {
   const router = useRouter();
   const t = useAdminTryoutsListT();
@@ -97,8 +95,6 @@ export default function TryoutsListPage() {
     setLoadFailed(false);
     setReloadKey((key) => key + 1);
   };
-
-
 
   const programOf = (id: string) => programs?.find((program) => program.id === id);
 

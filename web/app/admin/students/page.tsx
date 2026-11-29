@@ -21,7 +21,6 @@ import { useStudentsT } from "@/lib/i18n/dict/students";
 import { AccountFormModal, AccountStatusModal } from "../users/account-modals";
 import { GrantAccessButton, GrantAccessModal, StudentAccessSection } from "./student-access";
 
-
 const SEARCH_DEBOUNCE_MS = 300;
 const LEDGER_SIZE = 20;
 const STUDENT_ROLES: AdminUser["role"][] = ["student"];
@@ -111,8 +110,6 @@ export default function StudentsPage() {
     }
     setQuery(next);
   };
-
-
 
   const loadLedger = async (studentId: string) => {
     setDetailEntries(null);

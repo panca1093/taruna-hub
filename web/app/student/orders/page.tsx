@@ -16,8 +16,6 @@ import { useDebounced } from "@/lib/use-debounced";
 import { formatIDR } from "@/lib/format-money";
 import { useStudentOrdersT } from "@/lib/i18n/dict/student-orders";
 
-
-
 export default function StudentOrdersPage() {
   const t = useStudentOrdersT();
   const [orders, setOrders] = useState<Order[] | null>(null);
@@ -105,8 +103,6 @@ export default function StudentOrdersPage() {
     setLoadFailed(false);
     setReloadKey((key) => key + 1);
   };
-
-
 
   return (
     <AppShell

@@ -19,8 +19,6 @@ import { formatIDR, formatSignedIDR } from "@/lib/format-money";
 import { useStudentWalletT } from "@/lib/i18n/dict/student-wallet";
 import { useWalletTopupT } from "@/lib/i18n/dict/wallet-topup";
 
-
-
 const when = (iso: string) => new Date(iso).toLocaleString();
 
 export default function StudentWalletPage() {
@@ -84,8 +82,6 @@ export default function StudentWalletPage() {
   };
 
   const topupCodes = new Map(topups.map((topup) => [topup.id, topup.code]));
-
-
 
   return (
     <AppShell

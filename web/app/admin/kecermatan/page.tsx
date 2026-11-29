@@ -18,7 +18,6 @@ import { useDebounced } from "@/lib/use-debounced";
 import { useAdminKecermatanListT } from "@/lib/i18n/dict/admin-kecermatan-list";
 import { useAdminKecermatanBuilderT } from "@/lib/i18n/dict/admin-kecermatan-builder";
 
-
 const itemTypes: KecermatanItemType[] = ["char", "number", "symbol", "emoji", "image", "shape", "mix"];
 
 export default function KecermatanListPage() {
@@ -95,8 +94,6 @@ export default function KecermatanListPage() {
     setLoadFailed(false);
     setReloadKey((key) => key + 1);
   };
-
-
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;

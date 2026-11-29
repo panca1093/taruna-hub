@@ -21,7 +21,6 @@ import { useUser } from "@/lib/session-context";
 import { useUsersT } from "@/lib/i18n/dict/users";
 import { AccountFormModal, AccountStatusModal } from "./account-modals";
 
-
 const SEARCH_DEBOUNCE_MS = 300;
 const STAFF_ROLES: AdminUser["role"][] = ["operator", "admin"];
 
@@ -87,8 +86,6 @@ export default function UsersPage() {
     setLoadFailed(false);
     setReloadKey((key) => key + 1);
   };
-
-
 
   const replaceRow = (user: AdminUser) => {
     setReloadKey((key) => key + 1);
