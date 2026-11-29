@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { Pagination } from "@/components/pagination";
+import { usePagination } from "@/lib/use-pagination";
+import { ResultFilters, ResultExcelExport, useResultOptions } from "@/components/admin/result-controls";
 import { useRouter } from "next/navigation";
 import { Button, toast } from "@heroui/react";
 import { BarChart3, CloudOff, Download } from "lucide-react";
@@ -11,11 +14,11 @@ import { EmptyState } from "@/components/empty-state";
 import { GradientAvatar } from "@/components/gradient-avatar";
 import { Icon } from "@/components/icon";
 import { KecermatanResultCaptureSheet } from "@/components/kecermatan-result-capture-sheet";
-import { FilterMenu, SearchField, type FilterField, type FilterValue } from "@/components/filter-menu";
-import { api, errorText, type KecermatanStaffStudentRow, type KecermatanTestSummary, type Program } from "@/lib/api/client";
+import { SearchField } from "@/components/filter-menu";
+import { api, type KecermatanStaffStudentRow } from "@/lib/api/client";
 import { useKecermatanResultsT } from "@/lib/i18n/dict/results";
 
-const PAGE_SIZE = 100;
+
 const MAX_SELECTED = 30;
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -30,9 +33,9 @@ export default function KecermatanResultsPage() {
   const t = useKecermatanResultsT();
   const router = useRouter();
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [selectedRows, setSelectedRows] = useState<Record<string, KecermatanStaffStudentRow>>({});
   const bulk = useBulkSheetPdf();
-  const [tests, setTests] = useState<KecermatanTestSummary[]>([]);
-  const [programs, setPrograms] = useState<Program[]>([]);
+  const options = useResultOptions("kecermatan");
   const [testFilter, setTestFilter] = useState("all");
   const [programFilter, setProgramFilter] = useState("all");
   const [searchInput, setSearchInput] = useState("");
@@ -40,26 +43,9 @@ export default function KecermatanResultsPage() {
   const [rows, setRows] = useState<KecermatanStaffStudentRow[] | null>(null);
   const [total, setTotal] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
-  const generationRef = useRef(0);
-  const loadingMoreRef = useRef(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    Promise.all([api.kecermatan.list({ limit: 100 }), api.programs.list()])
-      .then(([testPage, programList]) => {
-        if (cancelled) return;
-        setTests(testPage.tests);
-        setPrograms(programList.programs);
-      })
-      .catch(() => {
-        // The filters are a convenience; the list below still loads and reports its own failure.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const [reloadKey, setReloadKey] = useState(0);
+  const pagination = usePagination([testFilter, programFilter, search]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -81,18 +67,19 @@ export default function KecermatanResultsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    generationRef.current += 1;
+
     api.kecermatanResults
       .list({
         test_id: testFilter === "all" ? undefined : testFilter,
         program_id: programFilter === "all" ? undefined : programFilter,
         q: search || undefined,
-        limit: PAGE_SIZE,
+        limit: pagination.size,
+        offset: pagination.offset,
       })
       .then((page) => {
         if (cancelled) return;
-        loadingMoreRef.current = false;
-        setLoadingMore(false);
+        if (!pagination.acceptTotal(page.total)) return;
+        setLoadFailed(false);
         setRows(page.results);
         setTotal(page.total);
       })
@@ -102,36 +89,15 @@ export default function KecermatanResultsPage() {
     return () => {
       cancelled = true;
     };
-  }, [testFilter, programFilter, search, reloadKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [testFilter, programFilter, search, reloadKey, pagination.page, pagination.size]);
 
-  const loadMore = async () => {
-    if (loadingMoreRef.current) return;
-    const generation = generationRef.current;
-    loadingMoreRef.current = true;
-    setLoadingMore(true);
-    try {
-      const page = await api.kecermatanResults.list({ ...filters, limit: PAGE_SIZE, offset: rows?.length ?? 0 });
-      if (generationRef.current !== generation) return;
-      setRows((prev) => {
-        const seen = new Set((prev ?? []).map(rowKey));
-        return [...(prev ?? []), ...page.results.filter((row) => !seen.has(rowKey(row)))];
-      });
-      setTotal(page.total);
-    } catch (err) {
-      if (generationRef.current !== generation) return;
-      toast.danger(t.loadErrorTitle, { description: errorText(err, t.loadErrorDescription) });
-    } finally {
-      if (generationRef.current === generation) {
-        loadingMoreRef.current = false;
-        setLoadingMore(false);
-      }
-    }
-  };
+
 
   const working = bulk.status === "working";
 
   const downloadPdf = async () => {
-    const chosen = (rows ?? []).filter((r) => selected.has(rowKey(r)));
+    const chosen = Object.values(selectedRows).filter((r) => selected.has(rowKey(r)));
     if (chosen.length === 0) return;
     const saved = await bulk.run(
       chosen,
@@ -141,17 +107,27 @@ export default function KecermatanResultsPage() {
     if (saved) toast.success(t.bulkDone(chosen.length));
   };
 
-  const filterFields: FilterField[] = [
-    { key: "test", label: t.fieldTest, allLabel: t.allTests, options: tests.map((test) => ({ id: test.id, label: test.title })) },
-    { key: "program", label: t.fieldProgram, allLabel: t.allPrograms, options: programs.map((p) => ({ id: p.id, label: p.name })) },
-  ];
-  const filterValue = { test: testFilter === "all" ? "" : testFilter, program: programFilter === "all" ? "" : programFilter };
-  const applyFilter = (next: FilterValue) => {
+  const changeTest = (next: string) => {
     setRows(null);
     setSelected(new Set());
+    setSelectedRows({});
     setLoadFailed(false);
-    setTestFilter(next.test || "all");
-    setProgramFilter(next.program || "all");
+    setTestFilter(next);
+  };
+  const changeProgram = (next: string) => {
+    setRows(null);
+    setSelected(new Set());
+    setSelectedRows({});
+    setLoadFailed(false);
+    setProgramFilter(next);
+    if (testFilter !== "all" && next !== "all" && !options.tests.some((test) => test.id === testFilter && test.program_id === next)) setTestFilter("all");
+  };
+  const selectRows = (keys: Set<string>) => {
+    setSelected(keys);
+    setSelectedRows((prev) => Object.fromEntries([
+      ...Object.entries(prev).filter(([key]) => keys.has(key)),
+      ...(rows ?? []).filter((row) => keys.has(rowKey(row))).map((row) => [rowKey(row), row] as const),
+    ]));
   };
   const filtering = search !== "" || testFilter !== "all" || programFilter !== "all";
 
@@ -195,7 +171,7 @@ export default function KecermatanResultsPage() {
         </Button>
       }
     />
-  ) : rows === null ? (
+  ) : rows === null || pagination.loading ? (
     <p className="py-14 text-center text-caption text-muted">{t.loading}</p>
   ) : rows.length === 0 ? (
     <EmptyState icon={BarChart3} title={filtering ? t.noMatchTitle : t.emptyTitle} description={filtering ? t.noMatchDescription : t.emptyDescription} />
@@ -218,19 +194,13 @@ export default function KecermatanResultsPage() {
         rowKey={rowKey}
         onRowClick={(row) => router.push(`/admin/kecermatan-results/${row.test_id}/${row.student_id}`)}
         selectedKeys={selected}
-        onSelectionChange={setSelected}
+        onSelectionChange={selectRows}
         maxSelected={MAX_SELECTED}
         isSelectionDisabled={working}
         selectAllLabel={t.selectAll}
         selectRowLabel={(r) => t.selectRow(r.student_name)}
+        footer={<Pagination {...pagination} total={total} />}
       />
-      {rows.length < total && (
-        <div className="mt-4 flex justify-center">
-          <Button variant="secondary" size="sm" onPress={loadMore} isDisabled={loadingMore}>
-            {loadingMore ? t.loadingMore : t.loadMore}
-          </Button>
-        </div>
-      )}
     </>
   );
 
@@ -244,10 +214,11 @@ export default function KecermatanResultsPage() {
         </Button>
       }
     >
-      <div className="mb-4 flex items-center gap-2">
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <ResultFilters options={options} program={programFilter} test={testFilter} onProgramChange={changeProgram} onTestChange={changeTest} />
         <SearchField value={searchInput} onChange={(value) => setSearchInput(value.slice(0, 100))} placeholder={t.searchPlaceholder} />
-        <FilterMenu fields={filterFields} value={filterValue} onChange={applyFilter} align="start" />
       </div>
+      <ResultExcelExport total={total} disabled={pagination.loading || loadFailed || rows === null} download={() => api.kecermatanResults.export(filters)} />
 
       {body}
       {bulk.stage}
