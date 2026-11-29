@@ -62,6 +62,7 @@ export default function ResultsPage() {
       if (next === search) return;
       setRows(null);
       setSelected(new Set());
+      setSelectedRows({});
       setLoadFailed(false);
       setSearch(next);
     }, SEARCH_DEBOUNCE_MS);
@@ -105,16 +106,20 @@ export default function ResultsPage() {
   };
 
   const changeTryout = (next: string) => {
+    if (next === tryoutFilter) return;
     setRows(null);
     setSelected(new Set());
+    setSelectedRows({});
     setBoard(null);
     setLoadFailed(false);
     setTryoutFilter(next);
   };
 
   const changeProgram = (next: string) => {
+    if (next === programFilter) return;
     setRows(null);
     setSelected(new Set());
+    setSelectedRows({});
     setLoadFailed(false);
     setProgramFilter(next);
     if (tryoutFilter !== "all" && next !== "all" && !options.tests.some((test) => test.id === tryoutFilter && test.program_id === next)) {

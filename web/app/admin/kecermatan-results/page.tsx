@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { Pagination } from "@/components/pagination";
 import { usePagination } from "@/lib/use-pagination";
 import { ResultFilters, ResultExcelExport, useResultOptions } from "@/components/admin/result-controls";
+import { SelectInput } from "@/components/ui/form";
+import { useResultControlsT } from "@/lib/i18n/dict/result-controls";
 import { useRouter } from "next/navigation";
 import { Button, toast } from "@heroui/react";
 import { BarChart3, CloudOff, Download } from "lucide-react";
@@ -15,7 +17,7 @@ import { GradientAvatar } from "@/components/gradient-avatar";
 import { Icon } from "@/components/icon";
 import { KecermatanResultCaptureSheet } from "@/components/kecermatan-result-capture-sheet";
 import { SearchField } from "@/components/filter-menu";
-import { api, type KecermatanStaffStudentRow } from "@/lib/api/client";
+import { api, type KecermatanStaffStudentRow, type KecermatanResultFilters } from "@/lib/api/client";
 import { useKecermatanResultsT } from "@/lib/i18n/dict/results";
 
 
@@ -31,6 +33,9 @@ const rowKey = (r: KecermatanStaffStudentRow) => `${r.student_id}:${r.test_id}`;
 
 export default function KecermatanResultsPage() {
   const t = useKecermatanResultsT();
+  const controlsT = useResultControlsT();
+  const [sort, setSort] = useState<NonNullable<KecermatanResultFilters["sort"]>>("last_completed");
+  const [dir, setDir] = useState<NonNullable<KecermatanResultFilters["dir"]>>("desc");
   const router = useRouter();
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [selectedRows, setSelectedRows] = useState<Record<string, KecermatanStaffStudentRow>>({});
@@ -45,7 +50,7 @@ export default function KecermatanResultsPage() {
   const [loadFailed, setLoadFailed] = useState(false);
 
   const [reloadKey, setReloadKey] = useState(0);
-  const pagination = usePagination([testFilter, programFilter, search]);
+  const pagination = usePagination([testFilter, programFilter, search, sort, dir]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -53,6 +58,7 @@ export default function KecermatanResultsPage() {
       if (next === search) return;
       setRows(null);
       setSelected(new Set());
+      setSelectedRows({});
       setLoadFailed(false);
       setSearch(next);
     }, SEARCH_DEBOUNCE_MS);
@@ -73,6 +79,8 @@ export default function KecermatanResultsPage() {
         test_id: testFilter === "all" ? undefined : testFilter,
         program_id: programFilter === "all" ? undefined : programFilter,
         q: search || undefined,
+        sort,
+        dir,
         limit: pagination.size,
         offset: pagination.offset,
       })
@@ -90,7 +98,7 @@ export default function KecermatanResultsPage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [testFilter, programFilter, search, reloadKey, pagination.page, pagination.size]);
+  }, [testFilter, programFilter, search, sort, dir, reloadKey, pagination.page, pagination.size]);
 
 
 
@@ -108,6 +116,7 @@ export default function KecermatanResultsPage() {
   };
 
   const changeTest = (next: string) => {
+    if (next === testFilter) return;
     setRows(null);
     setSelected(new Set());
     setSelectedRows({});
@@ -115,6 +124,7 @@ export default function KecermatanResultsPage() {
     setTestFilter(next);
   };
   const changeProgram = (next: string) => {
+    if (next === programFilter) return;
     setRows(null);
     setSelected(new Set());
     setSelectedRows({});
@@ -219,6 +229,23 @@ export default function KecermatanResultsPage() {
         <SearchField value={searchInput} onChange={(value) => setSearchInput(value.slice(0, 100))} placeholder={t.searchPlaceholder} />
       </div>
       <ResultExcelExport total={total} disabled={pagination.loading || loadFailed || rows === null} download={() => api.kecermatanResults.export(filters)} />
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <SelectInput label={controlsT.sort} className="w-full sm:w-64" selectedKey={sort}
+          options={Object.entries(controlsT.sortKeys).map(([id, label]) => ({ id, label }))}
+          onSelectionChange={(value) => {
+            if (!value || value === sort) return;
+            setSort(value as NonNullable<KecermatanResultFilters["sort"]>);
+            setSelected(new Set());
+            setSelectedRows({});
+            setLoadFailed(false);
+          }} />
+        <Button variant="secondary" size="sm" onPress={() => {
+          setDir((prev) => prev === "asc" ? "desc" : "asc");
+          setSelected(new Set());
+          setSelectedRows({});
+          setLoadFailed(false);
+        }}>{dir === "asc" ? controlsT.ascending : controlsT.descending}</Button>
+      </div>
 
       {body}
       {bulk.stage}
