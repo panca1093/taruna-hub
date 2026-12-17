@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { Pagination } from "@/components/pagination";
+import { usePagination } from "@/lib/use-pagination";
 import { Button, toast } from "@heroui/react";
 import { CheckCircle2, ChevronRight, ClipboardList, CloudOff, Undo2, Wallet, XCircle } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
@@ -19,8 +21,6 @@ import { useOrdersT } from "@/lib/i18n/dict/orders";
 import { useSession } from "@/lib/session-context";
 import { RevenueRecapSection } from "./revenue-recap";
 
-const PAGE_SIZE = 50;
-
 export default function OrdersPage() {
   const t = useOrdersT();
   const { role } = useSession();
@@ -29,9 +29,9 @@ export default function OrdersPage() {
   const [filter, setFilter] = useState<FilterValue>({});
   const [searchInput, setSearchInput] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
+
   const [reloadKey, setReloadKey] = useState(0);
-  const gen = useRef(0);
+
   const search = useDebounced(searchInput.trim(), () => {
     setRows(null);
     setLoadFailed(false);
@@ -51,14 +51,17 @@ export default function OrdersPage() {
     q: search.trim() || undefined,
   };
   const filtered = Object.values(query).some(Boolean);
+  const pagination = usePagination(query, reloadKey);
 
   useEffect(() => {
     let cancelled = false;
-    gen.current++;
+
     api.adminOrders
-      .list({ ...query, limit: PAGE_SIZE })
+      .list({ ...query, limit: pagination.size, offset: pagination.offset })
       .then((page) => {
         if (cancelled) return;
+        if (!pagination.acceptTotal(page.total)) return;
+        setLoadFailed(false);
         setRows(page.orders);
         setTotal(page.total);
       })
@@ -69,7 +72,7 @@ export default function OrdersPage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter, search, reloadKey]);
+  }, [filter, search, reloadKey, pagination.page, pagination.size]);
 
   const retry = () => {
     setRows(null);
@@ -83,28 +86,6 @@ export default function OrdersPage() {
     apply();
   };
 
-  const loadMore = async () => {
-    setLoadingMore(true);
-    const id = gen.current;
-    try {
-      const page = await api.adminOrders.list({
-        ...query,
-        limit: PAGE_SIZE,
-        offset: rows?.length ?? 0,
-      });
-      if (id !== gen.current) return;
-      setRows((prev) => {
-        const seen = new Set((prev ?? []).map((order) => order.id));
-        return [...(prev ?? []), ...page.orders.filter((order) => !seen.has(order.id))];
-      });
-      setTotal(page.total);
-    } catch (err) {
-      if (id === gen.current) toast.danger(t.actionFailed, { description: errorText(err, t.loadErrorDescription) });
-    } finally {
-      setLoadingMore(false);
-    }
-  };
-
   const closeDetail = () => {
     setDetail(null);
     setCancelling(false);
@@ -114,6 +95,7 @@ export default function OrdersPage() {
   };
 
   const settle = (updated: Order) => {
+    setReloadKey((key) => key + 1);
     setRows((prev) =>
       (prev ?? []).flatMap((o) => (o.id !== updated.id ? [o] : !filter.status || filter.status === updated.status ? [updated] : [])),
     );
@@ -254,7 +236,7 @@ export default function OrdersPage() {
             </Button>
           }
         />
-      ) : rows === null ? (
+      ) : rows === null || pagination.loading ? (
         <LoadingNote>{t.loading}</LoadingNote>
       ) : rows.length === 0 ? (
         <EmptyState icon={ClipboardList} title={filtered ? t.emptyFilteredTitle : t.emptyTitle} />
@@ -264,16 +246,7 @@ export default function OrdersPage() {
           rows={rows}
           rowKey={(o) => o.id}
           onRowClick={setDetail}
-          footer={
-            <>
-              <span>{t.shownOf(rows.length, total)}</span>
-              {rows.length < total && (
-                <Button variant="secondary" size="sm" onPress={loadMore} isDisabled={loadingMore}>
-                  {loadingMore ? t.loadingMore : t.loadMore}
-                </Button>
-              )}
-            </>
-          }
+          footer={<Pagination {...pagination} total={total} />}
         />
       )}
 

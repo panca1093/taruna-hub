@@ -87,7 +87,10 @@ function AdminGroup({ group, open, onToggle, pathname, onNavigate }: { group: Na
         aria-label={shellT.toggleGroup(name)}
         className={cn("flex w-full items-center justify-between rounded-control px-3 py-1.5 text-label font-medium transition-colors hover:text-sidebar-foreground", focusRing, hasActive && !open ? "text-sidebar-foreground" : "text-sidebar-muted")}
       >
-        <span>{name}</span>
+        <span className="flex items-center gap-3">
+          {group.icon && <Icon icon={group.icon} size="nav" />}
+          <span>{name}</span>
+        </span>
         <ChevronDown className={cn("size-3.5 transition-transform duration-200 ease-out motion-reduce:transition-none", !open && "-rotate-90")} aria-hidden />
       </button>
       <div className={cn("grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none", open ? "rows-expanded" : "rows-collapsed")}>

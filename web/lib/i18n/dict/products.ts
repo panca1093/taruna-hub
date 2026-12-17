@@ -5,7 +5,7 @@ import { useLocale } from "@/lib/i18n/locale-context";
 const id = {
   pageTitle: "Produk",
   productCount: (n: number) => `${n} produk`,
-  shownOf: (n: number, total: number) => `Menampilkan ${n} dari ${total} produk`,
+
   addProduct: "Tambah Produk",
   editProduct: "Edit Produk",
   searchPlaceholder: "Cari nama produk",
@@ -20,8 +20,7 @@ const id = {
   loadErrorTitle: "Produk gagal dimuat",
   loadErrorDescription: "Periksa koneksi lalu coba lagi.",
   retry: "Coba lagi",
-  loadMore: "Muat lebih banyak",
-  loadingMore: "Memuat…",
+
   requireRoleTitle: "Halaman khusus staf",
   requireRoleDenied: "Hanya admin dan operator yang dapat mengelola produk.",
   colProduct: "Produk",
@@ -78,7 +77,7 @@ const id = {
 const en: typeof id = {
   pageTitle: "Products",
   productCount: (n: number) => `${n} products`,
-  shownOf: (n: number, total: number) => `Showing ${n} of ${total} products`,
+
   addProduct: "Add Product",
   editProduct: "Edit Product",
   searchPlaceholder: "Search product name",
@@ -93,8 +92,7 @@ const en: typeof id = {
   loadErrorTitle: "Products could not be loaded",
   loadErrorDescription: "Check the connection and try again.",
   retry: "Try again",
-  loadMore: "Load more",
-  loadingMore: "Loading…",
+
   requireRoleTitle: "Staff-only page",
   requireRoleDenied: "Only admins and operators can manage products.",
   colProduct: "Product",

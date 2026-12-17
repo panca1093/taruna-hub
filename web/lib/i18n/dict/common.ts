@@ -3,6 +3,10 @@
 import { useLocale } from "@/lib/i18n/locale-context";
 
 const id = {
+  pageSize: "Baris per halaman",
+  previousPage: "Sebelumnya",
+  nextPage: "Berikutnya",
+  pageRange: (start: number, end: number, total: number) => `${start}–${end} dari ${total}`,
   cancel: "Batal",
   save: "Simpan",
   close: "Tutup",
@@ -25,6 +29,10 @@ const id = {
 };
 
 const en: typeof id = {
+  pageSize: "Rows per page",
+  previousPage: "Previous",
+  nextPage: "Next",
+  pageRange: (start: number, end: number, total: number) => `${start}–${end} of ${total}`,
   cancel: "Cancel",
   save: "Save",
   close: "Close",

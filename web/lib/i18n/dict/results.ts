@@ -5,10 +5,7 @@ import { useLocale } from "@/lib/i18n/locale-context";
 const id = {
   pageTitle: "Hasil",
   resultCount: (n: number) => `${n} hasil siswa`,
-  allTryouts: "Semua tryout",
-  allPrograms: "Semua program",
-  fieldTryout: "Tryout",
-  fieldProgram: "Program",
+
   leaderboardTitle: "Leaderboard — rata-rata seluruh percobaan",
   attemptCount: (n: number) => `${n} percobaan`,
   historyTitle: "Hasil per siswa",
@@ -16,8 +13,7 @@ const id = {
   loadErrorTitle: "Hasil tidak dapat dimuat",
   loadErrorDescription: "Periksa koneksi kamu lalu coba lagi.",
   retry: "Coba Lagi",
-  loadMore: "Muat lebih banyak",
-  loadingMore: "Memuat…",
+
   leaderboardMore: (shown: number, total: number) => `Menampilkan ${shown} dari ${total} peserta`,
   emptyTitle: "Belum ada hasil",
   emptyDescription: "Hasil akan muncul setelah siswa menyelesaikan tryout.",
@@ -63,10 +59,7 @@ const id = {
 const en: typeof id = {
   pageTitle: "Results",
   resultCount: (n: number) => `${n} student results`,
-  allTryouts: "All tryouts",
-  allPrograms: "All programs",
-  fieldTryout: "Tryout",
-  fieldProgram: "Program",
+
   leaderboardTitle: "Leaderboard — average across all attempts",
   attemptCount: (n: number) => `${n} attempts`,
   historyTitle: "Results per student",
@@ -74,8 +67,7 @@ const en: typeof id = {
   loadErrorTitle: "The results could not be loaded",
   loadErrorDescription: "Check your connection and try again.",
   retry: "Retry",
-  loadMore: "Load more",
-  loadingMore: "Loading…",
+
   leaderboardMore: (shown: number, total: number) => `Showing ${shown} of ${total} participants`,
   emptyTitle: "No results yet",
   emptyDescription: "Results will appear once students complete a tryout.",
@@ -126,16 +118,12 @@ export function useResultsT() {
 const kecId = {
   pageTitle: "Hasil Kecermatan",
   resultCount: (n: number) => `${n} siswa`,
-  allTests: "Semua tes",
-  allPrograms: "Semua program",
-  fieldTest: "Tes",
-  fieldProgram: "Program",
+
   noMatchTitle: "Tidak ada hasil yang cocok",
   noMatchDescription: "Ubah kata kunci atau filter.",
   searchPlaceholder: "Nama siswa",
   loading: "Memuat hasil…",
-  loadingMore: "Memuat…",
-  loadMore: "Muat lebih banyak",
+
   loadErrorTitle: "Hasil gagal dimuat",
   loadErrorDescription: "Periksa koneksi lalu coba lagi.",
   retry: "Coba lagi",
@@ -172,16 +160,12 @@ const kecId = {
 const kecEn: typeof kecId = {
   pageTitle: "Kecermatan Results",
   resultCount: (n: number) => `${n} ${n === 1 ? "student" : "students"}`,
-  allTests: "All tests",
-  allPrograms: "All programs",
-  fieldTest: "Test",
-  fieldProgram: "Program",
+
   noMatchTitle: "No matching results",
   noMatchDescription: "Change the search or filters.",
   searchPlaceholder: "Student name",
   loading: "Loading results…",
-  loadingMore: "Loading…",
-  loadMore: "Load more",
+
   loadErrorTitle: "Results could not be loaded",
   loadErrorDescription: "Check the connection and try again.",
   retry: "Try again",

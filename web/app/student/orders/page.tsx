@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { Pagination } from "@/components/pagination";
+import { usePagination } from "@/lib/use-pagination";
 import Link from "next/link";
 import { Button, toast } from "@heroui/react";
 import { CloudOff, Receipt } from "lucide-react";
@@ -14,20 +16,17 @@ import { useDebounced } from "@/lib/use-debounced";
 import { formatIDR } from "@/lib/format-money";
 import { useStudentOrdersT } from "@/lib/i18n/dict/student-orders";
 
-const PAGE_SIZE = 50;
-
 export default function StudentOrdersPage() {
   const t = useStudentOrdersT();
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [total, setTotal] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [moreFailed, setMoreFailed] = useState("");
+
   const [reloadKey, setReloadKey] = useState(0);
   const [filter, setFilter] = useState<FilterValue>({});
   const [searchInput, setSearchInput] = useState("");
   const [hasData, setHasData] = useState(false);
-  const gen = useRef(0);
+
   const search = useDebounced(searchInput.trim(), () => {
     setOrders(null);
     setLoadFailed(false);
@@ -38,14 +37,17 @@ export default function StudentOrdersPage() {
     q: search || undefined,
   };
   const filtered = Object.values(query).some(Boolean);
+  const pagination = usePagination(query, reloadKey);
 
   useEffect(() => {
     let cancelled = false;
-    gen.current++;
+
     api.orders
-      .list({ ...query, limit: PAGE_SIZE })
+      .list({ ...query, limit: pagination.size, offset: pagination.offset })
       .then((page) => {
         if (cancelled) return;
+        if (!pagination.acceptTotal(page.total)) return;
+        setLoadFailed(false);
         setOrders(page.orders);
         setTotal(page.total);
         if (page.total > 0 || filtered) setHasData(true);
@@ -57,7 +59,7 @@ export default function StudentOrdersPage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter, search, reloadKey]);
+  }, [filter, search, reloadKey, pagination.page, pagination.size]);
 
   // Coming back from Midtrans lands here: poll the pending gateway orders until the server confirms or cancels them.
   useEffect(() => {
@@ -70,6 +72,7 @@ export default function StudentOrdersPage() {
           .then((fresh) => {
             if (fresh.status !== o.status) {
               setOrders((prev) => (prev ?? []).map((row) => (row.id === fresh.id ? fresh : row)));
+              setReloadKey((key) => key + 1);
             }
           })
           .catch(() => {}),
@@ -82,6 +85,7 @@ export default function StudentOrdersPage() {
     try {
       const cancelled = await api.orders.cancel(orderId);
       setOrders((prev) => (prev ?? []).map((row) => (row.id === cancelled.id ? cancelled : row)));
+      setReloadKey((key) => key + 1);
     } catch (err) {
       // A payment that already succeeded answers 409; the poll then shows the confirmed order.
       toast.danger(t.cancelFailed, { description: errorText(err, t.loadErrorDescription) });
@@ -98,25 +102,6 @@ export default function StudentOrdersPage() {
     setOrders(null);
     setLoadFailed(false);
     setReloadKey((key) => key + 1);
-  };
-
-  const loadMore = async () => {
-    setLoadingMore(true);
-    setMoreFailed("");
-    const id = gen.current;
-    try {
-      const page = await api.orders.list({ ...query, limit: PAGE_SIZE, offset: orders?.length ?? 0 });
-      if (id !== gen.current) return;
-      setOrders((prev) => {
-        const seen = new Set((prev ?? []).map((order) => order.id));
-        return [...(prev ?? []), ...page.orders.filter((order) => !seen.has(order.id))];
-      });
-      setTotal(page.total);
-    } catch (err) {
-      if (id === gen.current) setMoreFailed(errorText(err, t.loadErrorDescription));
-    } finally {
-      setLoadingMore(false);
-    }
   };
 
   return (
@@ -158,7 +143,7 @@ export default function StudentOrdersPage() {
             </Button>
           }
         />
-      ) : orders === null ? (
+      ) : orders === null || pagination.loading ? (
         <p className="py-14 text-center text-small text-muted">{t.loading}</p>
       ) : orders.length === 0 ? (
         filtered ? (
@@ -204,14 +189,7 @@ export default function StudentOrdersPage() {
               ))}
             </ul>
           </Panel>
-          {moreFailed !== "" && <p className="mt-3 text-center text-small text-danger">{moreFailed}</p>}
-          {orders.length < total && (
-            <div className="mt-4 flex justify-center">
-              <Button variant="secondary" onPress={loadMore} isDisabled={loadingMore}>
-                {loadingMore ? t.loadingMore : t.loadMore}
-              </Button>
-            </div>
-          )}
+          <div className="mt-4"><Pagination {...pagination} total={total} /></div>
         </>
       )}
     </AppShell>

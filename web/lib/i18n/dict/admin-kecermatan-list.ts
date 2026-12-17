@@ -12,12 +12,11 @@ const id = {
   noMatchTitle: "Tidak ada tes yang cocok",
   noMatchDescription: "Coba kata kunci atau filter lain.",
   loading: "Memuat tes kecermatan...",
-  footerCount: (shown: number, total: number) => `Menampilkan ${shown} dari ${total} tes`,
+
   loadErrorTitle: "Tes kecermatan gagal dimuat",
   loadErrorDescription: "Periksa koneksi Anda lalu coba lagi.",
   retry: "Coba Lagi",
-  loadMore: "Muat Lebih Banyak",
-  loadingMore: "Memuat...",
+
   lockedLabel: "Terkunci",
   lockedHint: "Sudah dikerjakan siswa",
   columns: {
@@ -47,12 +46,11 @@ const en: typeof id = {
   noMatchTitle: "No matching tests",
   noMatchDescription: "Try another keyword or filter.",
   loading: "Loading kecermatan tests...",
-  footerCount: (shown: number, total: number) => `Showing ${shown} of ${total} tests`,
+
   loadErrorTitle: "Kecermatan tests failed to load",
   loadErrorDescription: "Check your connection and try again.",
   retry: "Try Again",
-  loadMore: "Load More",
-  loadingMore: "Loading...",
+
   lockedLabel: "Locked",
   lockedHint: "Students have already started",
   columns: {

@@ -23,18 +23,69 @@ var ErrKecermatanCredit = errors.New("no kecermatan credit to consume")
 
 // KecermatanStudentFilter is already validated by the service; the repository only turns it into SQL.
 type KecermatanStudentFilter struct {
-	StudentID *uuid.UUID
-	TestID    *uuid.UUID
-	ProgramID *uuid.UUID
-	Search    string
-	Limit     int
-	Offset    int
+	OrderByAttempts bool
+	Ascending       bool
+	StudentID       *uuid.UUID
+	TestID          *uuid.UUID
+	ProgramID       *uuid.UUID
+	Search          string
+	Limit           int
+	Offset          int
 }
 
 // KecermatanPair is one student on one test.
 type KecermatanPair struct {
 	StudentID uuid.UUID
 	TestID    uuid.UUID
+}
+
+func (r *KecermatanRuntimeRepository) ExportAttempts(ctx context.Context, tenantID uuid.UUID, f KecermatanStudentFilter) ([]model.KecResultRow, error) {
+	if tenantID == uuid.Nil {
+		return nil, ErrScopeRequired
+	}
+	search := ""
+	if f.Search != "" {
+		search = likePattern(f.Search)
+	}
+	rows, err := r.db.Query(ctx, `SELECT `+kecResultColumns+kecResultFrom+`
+	 WHERE r.tenant_id = $1 AND ($2::uuid IS NULL OR r.test_id = $2)
+	 AND ($3::uuid IS NULL OR t.program_id = $3) AND ($4 = '' OR u.name ILIKE $4 ESCAPE '\')
+	 ORDER BY u.name, r.user_id, t.title, r.test_id, r.attempt_number LIMIT $5`, tenantID, f.TestID, f.ProgramID, search, f.Limit)
+	if err != nil {
+		return nil, fmt.Errorf("read kecermatan export: %w", err)
+	}
+	defer rows.Close()
+	out := []model.KecResultRow{}
+	for rows.Next() {
+		a, err := scanKecResult(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
+func (r *KecermatanRuntimeRepository) ExportKolom(ctx context.Context, tenantID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID][]model.KecKolom, error) {
+	if tenantID == uuid.Nil {
+		return nil, ErrScopeRequired
+	}
+	rows, err := r.db.Query(ctx, `SELECT session_id, kolom_number, benar, salah, kosong FROM kecermatan_session_kolom
+	 WHERE tenant_id = $1 AND session_id = ANY($2) ORDER BY session_id, kolom_number`, tenantID, ids)
+	if err != nil {
+		return nil, fmt.Errorf("read kecermatan export kolom: %w", err)
+	}
+	defer rows.Close()
+	out := map[uuid.UUID][]model.KecKolom{}
+	for rows.Next() {
+		var id uuid.UUID
+		var k model.KecKolom
+		if err := rows.Scan(&id, &k.Number, &k.Benar, &k.Salah, &k.Kosong); err != nil {
+			return nil, fmt.Errorf("scan kecermatan export kolom: %w", err)
+		}
+		out[id] = append(out[id], k)
+	}
+	return out, rows.Err()
 }
 
 // KecermatanRuntimeRepository persists attempts, kolom timelines, answers and results. Every rule (credits,
@@ -479,11 +530,25 @@ func (r *KecermatanRuntimeRepository) ListStudentResults(ctx context.Context, te
 	if err := r.db.QueryRow(ctx, `SELECT count(*) FROM (SELECT 1`+from+`) g`, args...).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("count kecermatan student results: %w", err)
 	}
-	args = append(args, f.Limit, f.Offset)
+	order := "max(r.completed_at)"
+	if f.OrderByAttempts {
+		order = "count(*)"
+	}
+	if f.Ascending {
+		order += " ASC"
+	} else {
+		order += " DESC"
+	}
+	order += ", u.name, r.user_id, r.test_id"
+	page := ""
+	if f.Limit > 0 {
+		args = append(args, f.Limit, f.Offset)
+		page = fmt.Sprintf(" LIMIT $%d OFFSET $%d", len(args)-1, len(args))
+	}
 	rows, err := r.db.Query(ctx, `SELECT r.user_id, u.name, u.avatar_key, u.gender, u.birth_date, r.test_id, t.title, t.program_id,
 	pr.code, pr.name, count(*), max(r.completed_at),
 	GREATEST(COALESCE(e.attempts_purchased, 0) - COALESCE(e.attempts_used, 0), 0)`+from+
-		fmt.Sprintf(` ORDER BY max(r.completed_at) DESC, u.name, r.user_id, r.test_id LIMIT $%d OFFSET $%d`, len(args)-1, len(args)), args...)
+		" ORDER BY "+order+page, args...)
 	if err != nil {
 		return nil, 0, fmt.Errorf("list kecermatan student results: %w", err)
 	}
