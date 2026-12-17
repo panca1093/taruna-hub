@@ -207,7 +207,7 @@ export default function ResultsPage() {
         <ResultFilters options={options} program={programFilter} test={tryoutFilter} onProgramChange={changeProgram} onTestChange={changeTryout} />
         <SearchField value={searchInput} onChange={(value) => setSearchInput(value.slice(0, 100))} placeholder={t.searchPlaceholder} />
       </div>
-      <ResultExcelExport total={total} disabled={pagination.loading || loadFailed || rows === null} download={() => api.results.export(filters)} />
+      <ResultExcelExport total={total} disabled={searchInput.trim() !== search || pagination.loading || loadFailed || rows === null} download={() => api.results.export(filters)} />
 
       {board && board.entries.length > 0 && (
         <div className="mb-6">

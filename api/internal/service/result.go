@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/xuri/excelize/v2"
 
@@ -141,7 +142,12 @@ func (s *ResultService) export(ctx context.Context, scope HostScope, principal m
 	if utf8.RuneCountInString(f.Search) > 100 {
 		return ResultWorkbook{}, &InputError{Fields: map[string]string{"q": ReasonResultQuery}}
 	}
-	rows, err := s.repo.ExportAttempts(ctx, s.db, tenantID, repository.StaffResultFilter{TryoutID: f.TryoutID, ProgramID: f.ProgramID, Search: f.Search, Limit: cap + 1})
+	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return ResultWorkbook{}, runtimeError(err)
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	rows, err := s.repo.ExportAttempts(ctx, tx, tenantID, repository.StaffResultFilter{TryoutID: f.TryoutID, ProgramID: f.ProgramID, Search: f.Search, Limit: cap + 1})
 	if err != nil {
 		return ResultWorkbook{}, runtimeError(err)
 	}
@@ -158,7 +164,7 @@ func (s *ResultService) export(ctx context.Context, scope HostScope, principal m
 				irt = append(irt, a.SessionID)
 			}
 		}
-		got, err := s.repo.SessionParts(ctx, s.db, tenantID, ids)
+		got, err := s.repo.SessionParts(ctx, tx, tenantID, ids)
 		if err != nil {
 			return ResultWorkbook{}, runtimeError(err)
 		}
@@ -166,7 +172,7 @@ func (s *ResultService) export(ctx context.Context, scope HostScope, principal m
 			parts[id] = p
 		}
 		if len(irt) > 0 {
-			flags, err := s.repo.IRTUnderThreshold(ctx, s.db, tenantID, irt, s.irtMin)
+			flags, err := s.repo.IRTUnderThreshold(ctx, tx, tenantID, irt, s.irtMin)
 			if err != nil {
 				return ResultWorkbook{}, runtimeError(err)
 			}
@@ -174,6 +180,9 @@ func (s *ResultService) export(ctx context.Context, scope HostScope, principal m
 				under[id] = flag
 			}
 		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return ResultWorkbook{}, runtimeError(err)
 	}
 	var table [][]any
 	var sheets []attemptSheet

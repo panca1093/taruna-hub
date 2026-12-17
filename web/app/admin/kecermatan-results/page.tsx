@@ -225,7 +225,7 @@ export default function KecermatanResultsPage() {
         <ResultFilters options={options} program={programFilter} test={testFilter} onProgramChange={changeProgram} onTestChange={changeTest} />
         <SearchField value={searchInput} onChange={(value) => setSearchInput(value.slice(0, 100))} placeholder={t.searchPlaceholder} />
       </div>
-      <ResultExcelExport total={total} disabled={pagination.loading || loadFailed || rows === null} download={() => api.kecermatanResults.export(filters)} />
+      <ResultExcelExport total={total} disabled={searchInput.trim() !== search || pagination.loading || loadFailed || rows === null} download={() => api.kecermatanResults.export(filters)} />
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <SelectInput label={controlsT.sort} className="w-full sm:w-64" selectedKey={sort}
           options={Object.entries(controlsT.sortKeys).map(([id, label]) => ({ id, label }))}

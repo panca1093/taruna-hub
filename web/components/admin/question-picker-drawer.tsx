@@ -52,7 +52,6 @@ export function QuestionPickerDrawer({
   const t = useAdminQuestionPickerDrawerT();
   const [draft, setDraft] = useState<string[]>(selectedIds);
   const [selectedQuestions, setSelectedQuestions] = useState<Record<string, Question>>({});
-  const [selectionFailed, setSelectionFailed] = useState(false);
   const [selectionLoading, setSelectionLoading] = useState(selectedIds.length > 0);
   const [search, setSearch] = useState("");
   const initialFilter: QuestionFilterValue = { ...emptyQuestionFilter, programId };
@@ -72,16 +71,11 @@ export function QuestionPickerDrawer({
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
-    Promise.all(selectedIds.map((id) => api.questions.get(id))).then((questions) => {
+    Promise.allSettled(selectedIds.map((id) => api.questions.get(id))).then((results) => {
       if (cancelled) return;
-      setSelectedQuestions((prev) => ({ ...Object.fromEntries(questions.map((q) => [q.id, q])), ...prev }));
-      setSelectionFailed(false);
+      const loaded = results.flatMap((result) => result.status === "fulfilled" ? [[result.value.id, result.value]] : []);
+      setSelectedQuestions((prev) => ({ ...Object.fromEntries(loaded), ...prev }));
       setSelectionLoading(false);
-    }).catch(() => {
-      if (!cancelled) {
-        setSelectionFailed(true);
-        setSelectionLoading(false);
-      }
     });
     return () => { cancelled = true; };
   }, [isOpen, selectedIds, reloadKey]);
@@ -129,6 +123,7 @@ export function QuestionPickerDrawer({
   };
 
   const visible = onlySelected ? draft.flatMap((id) => selectedQuestions[id] ? [selectedQuestions[id]] : []) : (pool ?? []);
+  const selectionFailed = !selectionLoading && draft.some((id) => !selectedQuestions[id]);
   const listFailed = onlySelected ? selectionFailed : loadFailed;
   const listLoading = onlySelected ? selectionLoading : pool === null || pagination.loading;
   const subjects = programs.flatMap((program) => program.subjects);
