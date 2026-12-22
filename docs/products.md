@@ -82,7 +82,7 @@ already lists as pending for auth.
 
 ## The web
 
-`app/admin/products` is the staff table: real list, create, edit, delete, "Muat lebih banyak", inline
+`app/admin/products` is the staff table: real list, create, edit, delete, explicit 20/50/100-row Previous/Next navigation, inline
 server field errors, toasts, and a tryout picker fed by `GET /api/v1/tryouts?status=published&program_id=`.
 The type choice offers `individual`, `bundle` and (P18) `kecermatan`: a kecermatan product picks one test of the program
 and its attempts per purchase, attaches no tryouts, and is sold while its test exists. See [kecermatan-runtime.md](kecermatan-runtime.md).
@@ -90,6 +90,11 @@ and its attempts per purchase, attaches no tryouts, and is sold while its test e
 `app/catalog` and `app/catalog/[id]` read the public API only: program, type and title filters, loading,
 empty and error states, and prices formatted from the string. The "Beli" button links into
 checkout (P13).
+
+The catalog also uses explicit 20/50/100-row navigation (default 20), not the old 60-product cap.
+Filters and search reset page one; pages replace rows. Program options come from the public programs
+endpoint rather than a capped products page. See [result-dashboards.md](result-dashboards.md#web-lists-and-filters)
+for the shared pagination behavior.
 
 `app/page.tsx` takes its featured products (first four by newest) and its two numeric stats from the
 public catalog. The unverifiable "1.000+ siswa" claim is gone: the third figure is now the tenant's real

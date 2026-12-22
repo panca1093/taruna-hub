@@ -27,8 +27,7 @@ const id = {
   colCount: "Jumlah",
   colTotal: "Total",
   noActivity: "Tidak ada transaksi pada rentang ini.",
-  loadMoreDays: "Muat hari berikutnya",
-  loadingMore: "Memuat…",
+
   method: { manual: "Transfer manual", wallet: "Saldo", gateway: "Gateway" } as Record<string, string>,
   product: { individual: "Individual", bundle: "Paket", kecermatan: "Kecermatan" } as Record<string, string>,
 };
@@ -58,8 +57,7 @@ const en: typeof id = {
   colCount: "Count",
   colTotal: "Total",
   noActivity: "No transactions in this range.",
-  loadMoreDays: "Load more days",
-  loadingMore: "Loading…",
+
   method: { manual: "Manual transfer", wallet: "Wallet", gateway: "Gateway" },
   product: { individual: "Individual", bundle: "Bundle", kecermatan: "Kecermatan" },
 };

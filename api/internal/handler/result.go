@@ -274,6 +274,51 @@ func (h *Handler) StaffResults(c echo.Context) error {
 	return c.JSON(http.StatusOK, body)
 }
 
+func exportFilterIDs(c echo.Context, names map[string]**uuid.UUID) error {
+	fields := map[string]string{}
+	for name, target := range names {
+		if raw := c.QueryParam(name); raw != "" {
+			id, err := uuid.Parse(raw)
+			if err != nil {
+				fields[name] = invalidFormat
+			} else {
+				*target = &id
+			}
+		}
+	}
+	if len(fields) > 0 {
+		return httpx.Validation(incomplete, fields)
+	}
+	return nil
+}
+
+func workbookResponse(c echo.Context, book service.ResultWorkbook, err error) error {
+	if errors.Is(err, service.ErrExportEmpty) {
+		return httpx.New(http.StatusNotFound, "export_empty", "Tidak ada percobaan selesai untuk diekspor.")
+	}
+	if errors.Is(err, service.ErrExportTooManyRows) {
+		return httpx.New(http.StatusUnprocessableEntity, "export_too_many_rows", "Ekspor maksimal 50000 percobaan. Persempit filter.")
+	}
+	if err != nil {
+		return resultError(err)
+	}
+	c.Response().Header().Set("Content-Disposition", `attachment; filename="`+book.FileName+`"`)
+	return c.Blob(http.StatusOK, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", book.Data)
+}
+
+func (h *Handler) ExportResults(c echo.Context) error {
+	scope, principal, ok := runtimeCaller(c)
+	if !ok {
+		return httpx.Unauthorized(sessionInvalid)
+	}
+	f := service.StaffResultFilter{Search: c.QueryParam("q")}
+	if err := exportFilterIDs(c, map[string]**uuid.UUID{"tryout_id": &f.TryoutID, "program_id": &f.ProgramID}); err != nil {
+		return err
+	}
+	book, err := h.results.Export(c.Request().Context(), scope, principal, f)
+	return workbookResponse(c, book, err)
+}
+
 func (h *Handler) StaffStudentResults(c echo.Context) error {
 	scope, principal, ok := runtimeCaller(c)
 	if !ok {

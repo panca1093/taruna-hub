@@ -24,12 +24,11 @@ const id = {
   emptyDescription: "Coba ubah filter atau tambah soal baru.",
   loading: "Memuat soal…",
   searchPlaceholder: "Cari soal...",
-  footerCount: (shown: number, total: number) => `Menampilkan ${shown} dari ${total} soal`,
+
   loadErrorTitle: "Gagal memuat soal",
   loadErrorDescription: "Periksa koneksi, lalu coba lagi.",
   retry: "Coba lagi",
-  loadMore: "Muat lebih banyak",
-  loadingMore: "Memuat…",
+
   columns: {
     id: "ID Soal",
     content: "Soal",
@@ -89,12 +88,11 @@ const en: typeof id = {
   emptyDescription: "Try changing the filters or add a new question.",
   loading: "Loading questions…",
   searchPlaceholder: "Search questions...",
-  footerCount: (shown: number, total: number) => `Showing ${shown} of ${total} questions`,
+
   loadErrorTitle: "Couldn't load questions",
   loadErrorDescription: "Check your connection, then try again.",
   retry: "Try again",
-  loadMore: "Load more",
-  loadingMore: "Loading…",
+
   columns: {
     id: "Question ID",
     content: "Question",

@@ -105,7 +105,8 @@ with another amount, type or student is a `409`. Insufficient funds answers `422
 
 `app/student/wallet` reads `api.wallet.get` and `api.wallet.entries` and shows the balance, the two
 totals, and the ledger with its running balance, type label, signed amount, reference and note, with
-loading, empty, error and load-more states. `app/admin/students` lists real accounts with server-side
+loading, empty and retryable error states, plus explicit 20/50/100-row Previous/Next navigation
+(default 20) for transactions. `app/admin/students` uses the same page navigation with server-side
 search; the wallet button (admin and operator) opens the adjustment dialog, which shows the current balance,
 requires an amount and a reason, shows the server's field errors inline, and refreshes the row's
 balance on success. Each submit attempt generates one idempotency key and a retry after a network

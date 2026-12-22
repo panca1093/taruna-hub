@@ -25,8 +25,7 @@ const id = {
   loadErrorTitle: "Pesanan gagal dimuat",
   loadErrorDescription: "Periksa koneksi lalu coba lagi.",
   retry: "Coba lagi",
-  loadMore: "Muat lebih banyak",
-  loadingMore: "Memuat…",
+
   cancelOrder: "Batalkan",
   heldBadge: "Pembayaran ditinjau",
   cancelFailed: "Pesanan tidak bisa dibatalkan",
@@ -59,8 +58,7 @@ const en: typeof id = {
   loadErrorTitle: "Orders could not be loaded",
   loadErrorDescription: "Check your connection and try again.",
   retry: "Try again",
-  loadMore: "Load more",
-  loadingMore: "Loading…",
+
   cancelOrder: "Cancel",
   heldBadge: "Payment under review",
   cancelFailed: "The order could not be cancelled",

@@ -151,7 +151,7 @@ export function DataTable<T>({
           </tbody>
         </table>
       </div>
-      {footer && <div className="flex items-center justify-between gap-3 border-t border-border px-6 py-3.5 text-label text-muted">{footer}</div>}
+      {footer && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-6 py-3.5 text-label text-muted">{footer}</div>}
     </div>
   );
 }

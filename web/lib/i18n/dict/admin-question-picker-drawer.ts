@@ -24,9 +24,7 @@ const id = {
   searchPlaceholder: "Cari soal...",
   emptyText: "Tidak ada soal yang cocok dengan filter ini.",
   loading: "Memuat soal...",
-  loadingMore: "Memuat...",
-  loadMore: "Muat Lebih Banyak",
-  loadErrorTitle: "Soal gagal dimuat",
+
   loadErrorDescription: "Periksa koneksi Anda lalu coba lagi.",
   retry: "Coba Lagi",
   cancel: "Batal",
@@ -67,9 +65,7 @@ const en: typeof id = {
   searchPlaceholder: "Search questions...",
   emptyText: "No questions match this filter.",
   loading: "Loading questions...",
-  loadingMore: "Loading...",
-  loadMore: "Load More",
-  loadErrorTitle: "Questions failed to load",
+
   loadErrorDescription: "Check your connection and try again.",
   retry: "Try Again",
   cancel: "Cancel",

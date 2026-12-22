@@ -18,8 +18,7 @@ const id = {
   loadErrorTitle: "Daftar siswa gagal dimuat",
   loadErrorDescription: "Periksa koneksi lalu coba lagi.",
   retry: "Coba lagi",
-  loadMore: "Muat lebih banyak",
-  loadingMore: "Memuat…",
+
   close: "Tutup",
   detailJoined: "Bergabung",
   detailBalance: "Saldo",
@@ -99,8 +98,7 @@ const en: typeof id = {
   loadErrorTitle: "The student list could not be loaded",
   loadErrorDescription: "Check the connection and try again.",
   retry: "Try again",
-  loadMore: "Load more",
-  loadingMore: "Loading…",
+
   close: "Close",
   detailJoined: "Joined",
   detailBalance: "Balance",
